@@ -60,8 +60,9 @@ public static partial class PathTemplate
         "site" => info.Site,
         "domain" => info.Domain,
         "playlist" => info.Playlist,
-        "yyyy" => date.ToString("yyyy"),
-        "mm" => date.ToString("MM"),
+        // Invariant, so a Thai or Arabic system still gets the Gregorian year (not 2569 or 1448).
+        "yyyy" => date.ToString("yyyy", CultureInfo.InvariantCulture),
+        "mm" => date.ToString("MM", CultureInfo.InvariantCulture),
         "upload_yyyy" => UploadDate(info)?[..4],
         "upload_mm" => UploadDate(info)?[4..6],
         _ => info.Fields.TryGetValue(name, out var v) ? v : null,

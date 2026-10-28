@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -72,7 +73,7 @@ public sealed class SettingsStore(string path)
             catch (JsonException)
             {
                 // Keep the unreadable file for the user to inspect rather than silently overwriting it.
-                CorruptCopy = FilePath + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                CorruptCopy = FilePath + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                 File.Copy(FilePath, CorruptCopy, overwrite: true);
             }
         }

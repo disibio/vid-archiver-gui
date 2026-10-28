@@ -128,6 +128,21 @@ public class RoutingTests
     }
 
     [Fact]
+    public void Today_tokens_use_the_gregorian_year_whatever_the_system_calendar()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("th-TH"); // Buddhist calendar: 2569
+        try
+        {
+            Assert.Equal("/r/2026/09", PathTemplate.Expand("/r/{yyyy}/{mm}", Video, new DateTime(2026, 9, 30)));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Fact]
     public void Upload_date_tokens_fall_back_when_there_is_no_upload_date()
     {
         var today = new DateTime(2026, 9, 30);
