@@ -175,6 +175,7 @@ public partial class DownloadsViewModel : ObservableObject
     private void QueueIfStartOnAdd(DownloadItemViewModel item)
     {
         item.State = DownloadState.Ready;
+        item.Error = null; // a failed one added again
         if (_host.Settings.AutoStartDownloads)
         {
             Enqueue(item);
@@ -206,6 +207,9 @@ public partial class DownloadsViewModel : ObservableObject
             {
                 return;
             }
+
+            // Cancel pressed just as the info arrived: the lookup finished without noticing, so the item mustn't go on.
+            token.ThrowIfCancellationRequested();
 
             ApplyRoute(item, keepChoices: item.Restored);
             item.Restored = false;

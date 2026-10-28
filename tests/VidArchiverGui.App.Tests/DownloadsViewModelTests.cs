@@ -52,6 +52,8 @@ public sealed class DownloadsViewModelTests : DownloadListTests
             _t.Settings.LastCookieId = mine.Id;
             Assert.Same(item, await AddAsync(url));
             Assert.Equal([item], _vm.Items);
+            Assert.Equal(DownloadState.Ready, item.State);
+            Assert.Null(item.Error); // not the last try's error under a Ready item
 
             item.StartCommand.Execute(null);
             await WaitUntilStopped(item);
@@ -137,6 +139,25 @@ public sealed class DownloadsViewModelTests : DownloadListTests
         Assert.Contains("Resuming download at byte", item.LogText);
         Assert.True(File.Exists(Path.Combine(_folder, "pausable.mkv")));
     }));
+
+    [Fact]
+    public Task Cancelling_just_as_its_info_arrives_stops_it_from_downloading() => Headless.Run(async () =>
+    {
+        var item = await AddAsync("https://fake.test/video/unwanted");
+        item.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(item.Info))
+            {
+                item.CancelCommand.Execute(null); // the lookup has finished, so it can't notice by itself
+            }
+        };
+
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Equal(DownloadState.Cancelled, item.State);
+        Assert.Equal(0, Runs(item));
+    });
 
     [Fact]
     public Task A_paused_queued_download_stays_paused_when_a_slot_frees_up() => Headless.Run(() => Slowly(async () =>
