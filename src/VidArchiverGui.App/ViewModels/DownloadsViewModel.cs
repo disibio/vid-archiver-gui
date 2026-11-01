@@ -487,15 +487,21 @@ public partial class DownloadsViewModel : ObservableObject
     {
         _host.Settings.UnfinishedDownloads = Items
             .Where(i => DownloadQueue.KeepForNextSession(i.State))
-            .Select(i => new SavedDownload
+            .Select(i =>
             {
-                Url = i.Url,
-                PresetId = i.Preset.Id,
-                CookieId = i.CookieId,
-                DownloaderId = i.DownloaderOverride?.Id,
-                Destination = i.DestinationEdited && !string.IsNullOrWhiteSpace(i.Destination) ? i.Destination : null,
-                Paused = i.State == DownloadState.Paused || i.PauseRequested,
-                Error = i.State == DownloadState.Failed ? i.Error ?? "" : null,
+                var paused = i.State == DownloadState.Paused || i.PauseRequested;
+                return new SavedDownload
+                {
+                    Url = i.Url,
+                    PresetId = i.Preset.Id,
+                    CookieId = i.CookieId,
+                    DownloaderId = i.DownloaderOverride?.Id,
+                    // A paused one keeps its folder too, so it carries on from the part already there even if the rules
+                    // (or the month, with {mm}) would now pick another.
+                    Destination = (i.DestinationEdited || paused) && !string.IsNullOrWhiteSpace(i.Destination) ? i.Destination : null,
+                    Paused = paused,
+                    Error = i.State == DownloadState.Failed ? i.Error ?? "" : null,
+                };
             })
             .ToList();
     }

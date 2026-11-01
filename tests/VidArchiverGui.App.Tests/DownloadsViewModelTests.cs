@@ -237,6 +237,31 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task A_paused_download_carries_on_in_its_folder_after_a_restart_even_if_the_rules_now_pick_another() =>
+        Headless.Run(() => Slowly(async () =>
+        {
+            var item = await AddAsync("https://fake.test/video/moving");
+            item.StartCommand.Execute(null);
+            await Headless.WaitUntil(() => item.State == DownloadState.Downloading && item.Progress > 0, "it starts downloading");
+            item.PauseCommand.Execute(null);
+            await Headless.WaitUntil(() => item.State is DownloadState.Paused or DownloadState.Completed, "it pauses");
+            Assert.Equal(DownloadState.Paused, item.State);
+            _vm.SaveUnfinished();
+
+            _t.Settings.FallbackDestination = Path.Combine(_folder, "elsewhere");
+            var next = new DownloadsViewModel(_t.Host);
+            next.RestoreUnfinished();
+            next.StartupChecksFinished();
+            var restored = Assert.Single(next.Items);
+            restored.StartCommand.Execute(null);
+            await WaitUntilStopped(restored);
+
+            Assert.Equal(DownloadState.Completed, restored.State);
+            Assert.Equal(_folder, restored.Destination);
+            Assert.True(File.Exists(Path.Combine(_folder, "moving.mkv")));
+        }));
+
+    [Fact]
     public Task Resuming_a_restored_paused_download_reads_its_info_and_downloads_it() => Headless.Run(async () =>
     {
         _t.Settings.AutoStartDownloads = false;
