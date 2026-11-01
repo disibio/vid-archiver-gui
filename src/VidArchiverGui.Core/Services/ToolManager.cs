@@ -92,17 +92,29 @@ public static partial class ToolManager
         var expected = ReleaseDownloader.FindChecksum(await ReleaseDownloader.GetTextAsync(releaseBase + "SHA2-256SUMS", ct), asset)
             ?? throw new InvalidDataException($"{asset} is not listed in the release checksums; refusing to install it.");
 
-        // Keep the version being replaced (unless it's the same release, e.g. a re-download) so it can be rolled back to.
-        if (File.Exists(path) && await GetVersionAsync(path, ct) != tag)
+        // Downloaded beside it first, so a download that fails or is cancelled leaves both the installed version and the
+        // one kept for rolling back as they were.
+        var download = path + ".new";
+        try
         {
-            var previous = PreviousPath(downloader);
-            Directory.CreateDirectory(Path.GetDirectoryName(previous)!);
-            File.Copy(path, previous + ".download", overwrite: true);
-            ReleaseDownloader.ReplaceFile(previous + ".download", previous);
-        }
+            await ReleaseDownloader.DownloadFileAsync(releaseBase + asset, download, progress, ct, expected);
+            ReleaseDownloader.MakeExecutable(download);
 
-        await ReleaseDownloader.DownloadFileAsync(releaseBase + asset, path, progress, ct, expected);
-        ReleaseDownloader.MakeExecutable(path);
+            // Keep the version being replaced (unless it's the same release, e.g. a re-download) so it can be rolled back to.
+            if (File.Exists(path) && await GetVersionAsync(path, ct) != tag)
+            {
+                var previous = PreviousPath(downloader);
+                Directory.CreateDirectory(Path.GetDirectoryName(previous)!);
+                File.Copy(path, previous + ".download", overwrite: true);
+                ReleaseDownloader.ReplaceFile(previous + ".download", previous);
+            }
+
+            ReleaseDownloader.ReplaceFile(download, path);
+        }
+        finally
+        {
+            File.Delete(download); // no-op once it's in place
+        }
     }
 
     /// <summary>Swaps the current and previous versions, so rolling back can itself be undone.</summary>
