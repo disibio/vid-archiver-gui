@@ -52,23 +52,27 @@ public static partial class ToolManager
         var expected = ReleaseDownloader.FindAnySha256(await ReleaseDownloader.GetTextAsync(releaseBase + asset + ".sha256sum", ct))
             ?? throw new InvalidDataException($"No checksum published for {asset}; refusing to install it.");
 
-        var zipPath = Path.Combine(Path.GetTempPath(), "vidarchivergui-" + asset);
+        var work = CreateWorkFolder();
+        var zipPath = Path.Combine(work, asset);
         Directory.CreateDirectory(AppPaths.BinDir);
         try
         {
             await ReleaseDownloader.DownloadFileAsync(releaseBase + asset, zipPath, progress, ct, expected);
-            using var zip = ZipFile.OpenRead(zipPath);
-            var exe = AppPaths.ExeName("deno");
-            var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals(exe, StringComparison.OrdinalIgnoreCase))
-                ?? throw new InvalidDataException($"{exe} not found in {asset}");
             var tmp = ManagedDenoPath + ".download";
-            entry.ExtractToFile(tmp, overwrite: true);
+            await Task.Run(() => // on a worker thread, like ffmpeg's
+            {
+                using var zip = ZipFile.OpenRead(zipPath);
+                var exe = AppPaths.ExeName("deno");
+                var entry = zip.Entries.FirstOrDefault(e => e.Name.Equals(exe, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException($"{exe} not found in {asset}");
+                entry.ExtractToFile(tmp, overwrite: true);
+            }, ct);
+            ReleaseDownloader.MakeExecutable(tmp);
             ReleaseDownloader.ReplaceFile(tmp, ManagedDenoPath);
-            ReleaseDownloader.MakeExecutable(ManagedDenoPath);
         }
         finally
         {
-            File.Delete(zipPath);
+            DeleteWorkFolder(work);
         }
     }
 

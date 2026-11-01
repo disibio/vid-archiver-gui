@@ -98,8 +98,9 @@ public static partial class ToolManager
     private static async Task DownloadFfmpegCoreAsync(IProgress<TransferProgress>? progress, CancellationToken ct)
     {
         var asset = FfmpegAsset();
-        var archivePath = Path.Combine(Path.GetTempPath(), "vidarchivergui-" + asset);
-        var extractDir = Path.Combine(Path.GetTempPath(), "vidarchivergui-ffmpeg-" + Guid.NewGuid().ToString("N"));
+        var work = CreateWorkFolder();
+        var archivePath = Path.Combine(work, asset);
+        var extractDir = Path.Combine(work, "ffmpeg");
         Directory.CreateDirectory(AppPaths.BinDir);
         try
         {
@@ -109,9 +110,10 @@ public static partial class ToolManager
                 ?? throw new InvalidDataException($"{asset} is not listed in the release checksums; refusing to install it.");
             await ReleaseDownloader.DownloadFileAsync(FfmpegReleaseBase + asset, archivePath, progress, ct, expected);
 
+            // Unpacking and copying hundreds of MB happens on a worker thread, so a caller on the UI thread isn't held up.
             if (asset.EndsWith(".zip", StringComparison.Ordinal))
             {
-                ZipFile.ExtractToDirectory(archivePath, extractDir);
+                await Task.Run(() => ZipFile.ExtractToDirectory(archivePath, extractDir), ct);
             }
             else
             {
@@ -123,24 +125,23 @@ public static partial class ToolManager
                 }
             }
 
-            foreach (var name in new[] { AppPaths.ExeName("ffmpeg"), AppPaths.ExeName("ffprobe") })
+            await Task.Run(() =>
             {
-                var source = Directory.EnumerateFiles(extractDir, name, SearchOption.AllDirectories)
-                    .FirstOrDefault(f => Path.GetFileName(Path.GetDirectoryName(f)) == "bin")
-                    ?? throw new InvalidDataException($"{name} not found in {asset}");
-                var target = Path.Combine(AppPaths.BinDir, name);
-                File.Copy(source, target + ".download", overwrite: true);
-                ReleaseDownloader.ReplaceFile(target + ".download", target);
-                ReleaseDownloader.MakeExecutable(target);
-            }
+                foreach (var name in new[] { AppPaths.ExeName("ffmpeg"), AppPaths.ExeName("ffprobe") })
+                {
+                    var source = Directory.EnumerateFiles(extractDir, name, SearchOption.AllDirectories)
+                        .FirstOrDefault(f => Path.GetFileName(Path.GetDirectoryName(f)) == "bin")
+                        ?? throw new InvalidDataException($"{name} not found in {asset}");
+                    var target = Path.Combine(AppPaths.BinDir, name);
+                    File.Copy(source, target + ".download", overwrite: true);
+                    ReleaseDownloader.MakeExecutable(target + ".download");
+                    ReleaseDownloader.ReplaceFile(target + ".download", target);
+                }
+            }, ct);
         }
         finally
         {
-            File.Delete(archivePath);
-            if (Directory.Exists(extractDir))
-            {
-                Directory.Delete(extractDir, recursive: true);
-            }
+            DeleteWorkFolder(work);
         }
     }
 

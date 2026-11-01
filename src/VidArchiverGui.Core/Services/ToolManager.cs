@@ -238,4 +238,23 @@ public static partial class ToolManager
             gate.Release();
         }
     }
+
+    /// <summary>
+    /// A new, empty folder for downloading and unpacking a tool, that only this user can use (unlike a fixed name in a
+    /// temp folder shared by everyone, as /tmp is on Linux, which another user could create first and swap files in).
+    /// </summary>
+    private static string CreateWorkFolder() => Directory.CreateTempSubdirectory("vidarchivergui-").FullName;
+
+    /// <summary>
+    /// Deletes a <see cref="CreateWorkFolder"/> folder. If a file in it is still in use (a virus scanner checking what
+    /// was just unpacked, say), it's left in the temp folder rather than reporting a finished install as failed.
+    /// </summary>
+    private static void DeleteWorkFolder(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 }
