@@ -78,6 +78,23 @@ public partial class DownloadsViewModel : ObservableObject
     public void RefreshCookieChoices() => UpdateCookieChoices(null);
 
     /// <summary>
+    /// Called when the tab is shown: a preset deleted meanwhile (or dropped by an import) is replaced by the default one,
+    /// for new links and for downloads that haven't started, as it would be after a restart.
+    /// </summary>
+    public void RefreshPresetChoices()
+    {
+        if (SelectedPreset is { } selected && !Presets.Contains(selected))
+        {
+            SelectedPreset = _host.Settings.DefaultPreset;
+        }
+
+        foreach (var item in Items.Where(i => i.CanEdit && !Presets.Contains(i.Preset)))
+        {
+            item.Preset = _host.Settings.DefaultPreset;
+        }
+    }
+
+    /// <summary>
     /// Adds <paramref name="id"/> to <see cref="CookieChoices"/> if it's missing: a browser that isn't installed here,
     /// picked by a rule, is shown as such rather than as "No cookies".
     /// </summary>

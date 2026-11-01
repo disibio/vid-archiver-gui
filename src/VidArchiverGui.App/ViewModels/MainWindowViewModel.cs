@@ -77,6 +77,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             case MainTab.Downloads:
                 Downloads.RefreshCookieChoices();
+                Downloads.RefreshPresetChoices();
                 break;
             case MainTab.Rules:
                 Rules.RefreshChoices();

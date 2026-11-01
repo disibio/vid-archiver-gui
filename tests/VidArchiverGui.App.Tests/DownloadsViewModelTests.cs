@@ -78,6 +78,25 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task A_deleted_preset_is_replaced_by_the_default_for_new_links_and_downloads_not_started() => Headless.Run(async () =>
+    {
+        var other = new Preset { Name = "Other" };
+        _t.Settings.Presets.Add(other);
+        _vm.SelectedPreset = other;
+        var waiting = await AddAsync("https://fake.test/video/waiting");
+        var done = await AddAsync("https://fake.test/video/done");
+        done.State = DownloadState.Completed;
+
+        _t.Settings.Presets.Remove(other);
+        _vm.RefreshPresetChoices(); // the Downloads tab is shown again
+
+        Assert.Same(_t.Settings.DefaultPreset, _vm.SelectedPreset);
+        Assert.Same(_t.Settings.DefaultPreset, waiting.Preset);
+        Assert.Same(other, done.Preset); // what it was downloaded with
+        Assert.Same(_t.Settings.DefaultPreset, (await AddAsync("https://fake.test/video/new")).Preset);
+    });
+
+    [Fact]
     public Task A_playlist_bar_shows_the_whole_playlist_and_never_goes_back() => Headless.Run(async () =>
     {
         var item = await AddAsync("https://fake.test/playlist/3");
