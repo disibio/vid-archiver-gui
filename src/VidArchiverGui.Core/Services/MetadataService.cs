@@ -10,9 +10,10 @@ public static class MetadataService
         IReadOnlyList<string>? cookieArgs = null, string? proxy = null, CancellationToken ct = default)
     {
         // --flat-playlist + a single item keeps channel/playlist lookups fast. youtube-dl supports all of these too.
+        // --ignore-config: the same options as the download (see DownloadRunner.BuildArguments).
         List<string> args =
         [
-            "-J", "--flat-playlist", "--playlist-items", "1", "--no-warnings", "--encoding", "utf-8",
+            "-J", "--flat-playlist", "--playlist-items", "1", "--no-warnings", "--encoding", "utf-8", "--ignore-config",
             .. ArgumentParser.ExtractAccessOptions([.. ArgumentParser.ProxyArgs(proxy), .. ArgumentParser.WithCookies(presetArgs, cookieArgs ?? [])]),
             .. downloader.ExtraArgs,
             "--", url,

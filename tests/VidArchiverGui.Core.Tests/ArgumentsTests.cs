@@ -67,6 +67,12 @@ public class ArgumentsTests
         Assert.Equal(["--", "https://x"], args[^2..]);
     }
 
+    [Theory]
+    [InlineData(DownloaderFlavor.YtDlp)]
+    [InlineData(DownloaderFlavor.YoutubeDl)]
+    public void The_users_own_config_file_is_never_read(DownloaderFlavor flavor) =>
+        Assert.Contains("--ignore-config", DownloadRunner.BuildArguments(new DownloadRequest("u", [], Dest, flavor), null));
+
     [Fact]
     public void Finished_files_are_listed_by_yt_dlp_only()
     {

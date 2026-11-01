@@ -152,13 +152,14 @@ each download's log.
 | `--ffmpeg-location` | When the app installed ffmpeg, or you chose one in Settings | Uses that ffmpeg for merging and embedding | No: the app's ffmpeg wins |
 | `--js-runtimes deno:<path>` | yt-dlp, when it uses the Deno the app installed (Deno isn't on PATH) | YouTube needs a JavaScript runtime | It adds to any `--js-runtimes` in the preset |
 | `--newline`, `--encoding utf-8` | Always | Lets the app read the progress and non-English titles | No |
+| `--ignore-config` | Always | A yt-dlp config file of your own (such as `%APPDATA%\yt-dlp\config.txt` or `~/.config/yt-dlp/config`) could otherwise save files somewhere your folder rules didn't pick, or hide the progress | A preset can still load one with `--config-locations <file>` |
 | `--progress-template ...` | yt-dlp | Shows the progress bar | No |
 | `--print-to-file after_move:filepath <temp file>` | yt-dlp | Tells the app which files were saved (for the thumbnail and **Open folder**) | No |
 
 Everything else is up to you. Options are read left to right and the last one wins, so it's harmless if a preset
 repeats one of these.
 
-To look up a link, the app runs `-J --flat-playlist --playlist-items 1 --no-warnings --encoding utf-8`, plus the
+To look up a link, the app runs `-J --flat-playlist --playlist-items 1 --no-warnings --encoding utf-8 --ignore-config`, plus the
 preset's login options (like `--cookies-from-browser`, `--cookies` and `--proxy`) and your [proxy](#proxy). It
 downloads nothing.
 

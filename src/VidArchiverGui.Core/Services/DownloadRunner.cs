@@ -94,7 +94,9 @@ public static class DownloadRunner
             args.AddRange(extraArgs);
         }
 
-        args.AddRange(["--newline", "--encoding", "utf-8"]);
+        // The user's own yt-dlp config file could otherwise send files elsewhere (an absolute -o beats -P) or hide the
+        // progress (--quiet); presets are the place for options, and one can still load a file with --config-locations.
+        args.AddRange(["--ignore-config", "--newline", "--encoding", "utf-8"]);
         if (request.Flavor == DownloaderFlavor.YtDlp)
         {
             args.AddRange(["--progress-template", YtDlpOutputParser.ProgressTemplate]);
