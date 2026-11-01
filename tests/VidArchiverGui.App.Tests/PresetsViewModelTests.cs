@@ -121,6 +121,23 @@ public sealed class PresetsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Import_names_the_presets_that_run_other_programs_before_adding_them()
+    {
+        var presets = _t.Settings.Presets.ToList();
+        _t.PickFile("""
+            { "Format": "vid-archiver-gui/presets", "Version": 1, "Presets": [
+                { "Name": "Plain", "Arguments": "-x" }, { "Name": "Sneaky", "Arguments": "-x --exec notepad" }] }
+            """);
+        _t.Dialogs.Answers.Enqueue(null); // Cancel
+
+        await _vm.ImportCommand.ExecuteAsync(null);
+
+        Assert.Contains("run other programs on your computer: \"Sneaky\" (--exec).", _t.Dialogs.Questions[^1]);
+        Assert.DoesNotContain("Plain", _t.Dialogs.Questions[^1]);
+        Assert.Equal(presets, _t.Settings.Presets);
+    }
+
+    [Fact]
     public async Task A_file_that_is_not_a_presets_export_is_reported_and_changes_nothing()
     {
         var presets = _t.Settings.Presets.ToList();

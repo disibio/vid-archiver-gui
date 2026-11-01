@@ -132,4 +132,14 @@ public class PresetExchangeTests
         Assert.Equal("", imported.Presets[0].Name);
         Assert.Equal("", imported.Presets[0].Arguments);
     }
+
+    [Theory]
+    [InlineData("-x --audio-format mp3 --download-archive a.txt", "")]
+    [InlineData("--exec \"echo {}\"", "--exec")]
+    [InlineData("--exec-before-download=x --downloader aria2c", "--exec-before-download --downloader")]
+    [InlineData("--netrc --netrc-c \"pass show site\"", "--netrc-c")] // yt-dlp takes an unambiguous start of an option
+    [InlineData("--config-locations x.conf --config-locations y.conf", "--config-locations")]
+    [InlineData("# --exec is only mentioned\n--write-subs", "")]
+    public void Finds_options_that_run_other_programs(string arguments, string expected) =>
+        Assert.Equal(expected, string.Join(" ", PresetExchange.ProgramOptionsIn(arguments)));
 }

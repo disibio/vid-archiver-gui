@@ -15,6 +15,13 @@ public static class PresetExchange
     private const string Format = "vid-archiver-gui/presets";
     private const int Version = 1;
 
+    // Options that make the downloader run another program, or load code or options from elsewhere that can.
+    private static readonly string[] ProgramOptions =
+    [
+        "--exec", "--exec-before-download", "--netrc-cmd", "--downloader", "--external-downloader", "--ffmpeg-location",
+        "--plugin-dirs", "--config-locations", "--config-location",
+    ];
+
     // Read from a file that may have been edited by hand, so any of these can be null despite their types.
     private sealed class PresetFile : ExchangeFile
     {
@@ -81,6 +88,19 @@ public static class PresetExchange
 
         return new ImportedPresets(presets, file.DefaultPreset, warnings);
     }
+
+    /// <summary>
+    /// The options in <paramref name="arguments"/> that make the downloader run another program (see
+    /// <see cref="ProgramOptions"/>), as written, so an imported preset that would can be pointed out first. yt-dlp
+    /// takes any unambiguous start of a long option (--netrc-c for --netrc-cmd), so those count too.
+    /// </summary>
+    public static IReadOnlyList<string> ProgramOptionsIn(string arguments) =>
+        ArgumentParser.Split(arguments)
+            .Select(a => a.Split('=', 2)[0])
+            .Where(name => name.Length > 2 && name.StartsWith("--", StringComparison.Ordinal) && name != "--netrc"
+                           && ProgramOptions.Any(o => o.StartsWith(name, StringComparison.Ordinal)))
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// Replaces the presets with the imported ones and makes the file's default the default. An imported preset with

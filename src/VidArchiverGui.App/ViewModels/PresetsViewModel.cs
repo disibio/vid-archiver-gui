@@ -202,7 +202,16 @@ public partial class PresetsViewModel : ObservableObject
         }
 
         var count = imported.Presets.Count;
-        if (await _host.Dialogs.AskAsync("Import presets",
+        // A preset is a command line, so one from someone else can run anything; say which ones would before adding them.
+        var runPrograms = imported.Presets
+            .Select(p => (p.Name, Options: PresetExchange.ProgramOptionsIn(p.Arguments)))
+            .Where(p => p.Options.Count > 0)
+            .Select(p => $"\"{p.Name}\" ({string.Join(", ", p.Options)})")
+            .ToList();
+        var warning = runPrograms.Count == 0 ? "" :
+            "Some of these presets can make the downloader run other programs on your computer: " + string.Join(", ", runPrograms) +
+            ". Only import them if you trust whoever made the file." + Environment.NewLine + Environment.NewLine;
+        if (await _host.Dialogs.AskAsync("Import presets", warning +
                 $"The file has {count} preset(s). Replace your {Presets.Count} current preset(s) and the default, or add the new presets below yours?",
                 "Replace", "Add below mine") is not { } replace)
         {

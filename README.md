@@ -166,7 +166,8 @@ Presets can be exported and imported with **Export…** and **Import…** on the
 rules. If you're moving to another computer, import your presets before your rules, since rules find their preset by
 name. When you replace your presets, an imported preset with the same name as one of yours takes its place, so rules
 using it keep working. Paths inside a preset's options (such as `--download-archive`) are copied as they are, so check
-them on the new computer.
+them on the new computer. A preset can make yt-dlp run other programs (with `--exec`, for example), so only import
+presets from people you trust. If a file has presets like that, the app names them before importing anything.
 
 ## When a download fails
 
