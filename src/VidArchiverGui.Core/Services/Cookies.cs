@@ -45,7 +45,8 @@ public static class Cookies
             var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             return browser switch
             {
-                "firefox" => [Path.Combine(roaming, "Mozilla", "Firefox", "Profiles")],
+                "firefox" => [Path.Combine(roaming, "Mozilla", "Firefox", "Profiles"),
+                              Path.Combine(local, "Packages", "Mozilla.Firefox_n80bbvh6b1yt2", "LocalCache", "Roaming", "Mozilla", "Firefox", "Profiles")], // Microsoft Store
                 "waterfox" => [Path.Combine(roaming, "Waterfox", "Profiles")],
                 "librewolf" => [Path.Combine(roaming, "librewolf", "Profiles")],
                 "floorp" => [Path.Combine(roaming, "Floorp", "Profiles")],
@@ -84,8 +85,11 @@ public static class Cookies
         var config = AppPaths.UserConfigDir;
         return browser switch
         {
-            "firefox" => [Path.Combine(home, ".mozilla", "firefox"), Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox"),
-                          Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox")],
+            // Firefox 147 and newer, then older ones, its Flathub build (both layouts) and its Snap.
+            "firefox" => [Path.Combine(config, "mozilla", "firefox"), Path.Combine(home, ".mozilla", "firefox"),
+                          Path.Combine(home, ".var", "app", "org.mozilla.firefox", "config", "mozilla", "firefox"),
+                          Path.Combine(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
+                          Path.Combine(home, "snap", "firefox", "common", ".mozilla", "firefox")],
             // Their own installs, then their Flathub builds.
             "waterfox" => [Path.Combine(home, ".waterfox"), Path.Combine(home, ".var", "app", "net.waterfox.waterfox", ".waterfox")],
             "librewolf" => [Path.Combine(home, ".librewolf"), Path.Combine(home, ".var", "app", "io.gitlab.librewolf-community", ".librewolf")],
