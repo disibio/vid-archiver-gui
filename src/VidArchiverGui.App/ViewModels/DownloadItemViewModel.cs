@@ -21,6 +21,10 @@ public partial class DownloadItemViewModel : ObservableObject
     private int _alreadyDoneCount;
     private int _destinationCount;
     private string? _lastError;
+
+    // ERROR lines in this run: for videos that are gone (private, removed...), and for anything else.
+    private int _goneCount;
+    private int _otherErrorCount;
     private string _itemPrefix = "";
 
     // The playlist item being downloaded (1-based) and how many there are; 0 for a single video.
@@ -385,6 +389,8 @@ public partial class DownloadItemViewModel : ObservableObject
                         AsciiNames = settings.AsciiNames,
                     };
                     _lastError = null;
+                    _goneCount = 0;
+                    _otherErrorCount = 0;
                     var run = await DownloadRunner.RunAsync(request, downloader, ffmpeg, OnOutput, ct);
                     LastFile = run.Files.LastOrDefault() ?? LastFile;
                     // Let any output events still queued on the UI thread land first.
@@ -400,7 +406,11 @@ public partial class DownloadItemViewModel : ObservableObject
                 }),
                 token);
 
-            if (result.Succeeded)
+            // A playlist that got to its end with only videos that are gone (private, removed...) failing has saved all it
+            // could, as yt-dlp carries on past them (unless told --abort-on-error): it's done, with a note, rather than failed.
+            var missingSome = !result.Succeeded && result.Kind == FailureKind.Unavailable && _otherErrorCount == 0
+                              && _playlistCount > 0 && _playlistIndex == _playlistCount && _destinationCount + _alreadyDoneCount > 0;
+            if (result.Succeeded || missingSome)
             {
                 if (result.Downloader != primary)
                 {
@@ -412,6 +422,13 @@ public partial class DownloadItemViewModel : ObservableObject
                 IsIndeterminate = false;
                 Progress = 100;
                 ProgressText = skipped ? "Nothing new — already in archive" : "Finished";
+                if (missingSome)
+                {
+                    Error = _goneCount == 1
+                        ? "One video in the playlist couldn't be downloaded: " + result.Error
+                        : $"{_goneCount} videos in the playlist couldn't be downloaded. The last: " + result.Error;
+                }
+
                 if (LastFile is { } file)
                 {
                     _ = LoadThumbnailAsync(file);
@@ -490,6 +507,15 @@ public partial class DownloadItemViewModel : ObservableObject
                 break;
             case OutputEvent.Error err:
                 _lastError = err.Message;
+                if (Resilience.Classify(err.Message) == FailureKind.Unavailable)
+                {
+                    Interlocked.Increment(ref _goneCount);
+                }
+                else
+                {
+                    Interlocked.Increment(ref _otherErrorCount);
+                }
+
                 break;
         }
         Dispatcher.UIThread.Post(() => Apply(e));

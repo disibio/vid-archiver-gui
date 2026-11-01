@@ -120,6 +120,21 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task A_playlist_with_a_private_video_is_done_with_a_note_once_the_rest_is_downloaded() => Headless.Run(async () =>
+    {
+        var item = await AddAsync("https://fake.test/playlist/3?private=2");
+
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Equal(DownloadState.Completed, item.State);
+        Assert.Equal("One video in the playlist couldn't be downloaded: [fake] v2: Private video. Sign in if you've been granted access to this video",
+            item.Error);
+        Assert.True(File.Exists(Path.Combine(_folder, "Fake video 3.mkv")));
+        Assert.False(File.Exists(Path.Combine(_folder, "Fake video 2.mkv")));
+    });
+
+    [Fact]
     public Task Open_folder_selects_the_downloaded_file_while_it_exists() => Headless.Run(async () =>
     {
         var item = await AddAsync("https://fake.test/playlist/2");

@@ -3,7 +3,8 @@
 //
 // Links: https://fake.test/video/<name> is one video, https://fake.test/playlist/<count> is a playlist of that many.
 // Add ?fail to make the download fail, or set FAKEYTDLP_INFO_FAIL=1 to make reading the info (-J) fail. With
-// ?members, reading the info fails unless cookies are given.
+// ?members, reading the info fails unless cookies are given. With ?private=<n>, a playlist's nth video is private: the
+// others still download and it exits with 1, as yt-dlp does.
 // FAKEYTDLP_INFO_MS makes reading the info take that long.
 // FAKEYTDLP_STEP_MS sets the pause between progress lines (default 20 ms). With --write-thumbnail, a 1x1 PNG is
 // written beside each video, or a copy of the image FAKEYTDLP_THUMBNAIL names.
@@ -88,6 +89,8 @@ var folder = Value("-P") ?? Directory.GetCurrentDirectory();
 var template = options.Contains("--progress-template");
 var writeThumbnail = options.Contains("--write-thumbnail");
 var printToFile = Pairs("--print-to-file").Where(p => p.Template == "after_move:filepath").Select(p => p.File).ToList();
+var privateItem = isPlaylist && uri.Query.StartsWith("?private=", StringComparison.Ordinal)
+    && int.TryParse(uri.Query["?private=".Length..], out var p) && p <= count ? p : 0;
 Directory.CreateDirectory(folder);
 
 for (var i = 0; i < titles.Count; i++)
@@ -95,6 +98,12 @@ for (var i = 0; i < titles.Count; i++)
     if (isPlaylist)
     {
         Console.WriteLine($"[download] Downloading item {i + 1} of {titles.Count}");
+    }
+
+    if (i + 1 == privateItem)
+    {
+        Console.Error.WriteLine($"ERROR: [fake] v{i + 1}: Private video. Sign in if you've been granted access to this video");
+        continue;
     }
 
     var final = Path.Combine(folder, titles[i] + ".mkv");
@@ -131,7 +140,7 @@ for (var i = 0; i < titles.Count; i++)
     }
 }
 
-return 0;
+return privateItem > 0 ? 1 : 0;
 
 string Download(string path)
 {

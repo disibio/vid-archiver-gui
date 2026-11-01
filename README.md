@@ -182,7 +182,7 @@ and when downloading it.
 | Needs a login (bot check, age limit, members-only) | Stops and suggests picking cookies. It never adds cookies on its own. |
 | Can't read the browser's cookies | Stops and suggests closing the browser, using Firefox, or using a cookies.txt |
 | Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently |
-| Video is gone (private, removed, blocked in your country, unsupported link) | Stops, since nothing else would help |
+| Video is gone (private, removed, blocked in your country, unsupported link) | Stops, since nothing else would help. In a playlist, the other videos are still downloaded, and it shows as done with a note saying how many couldn't be |
 
 ## Download gently
 
