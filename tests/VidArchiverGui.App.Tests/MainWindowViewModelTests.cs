@@ -26,4 +26,19 @@ public sealed class MainWindowViewModelTests : IDisposable
         vm.Shutdown();
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Closing_saves_the_settings_even_if_the_download_list_cannot_be_saved() => Headless.Run(() =>
+    {
+        var vm = new MainWindowViewModel(_t.Host);
+        var item = new DownloadItemViewModel(vm.Downloads, "https://fake.test/video/a", _t.Settings.DefaultPreset);
+        vm.Downloads.Items.Add(item);
+        item.Preset = null!; // anything that makes saving the list throw
+        _t.Settings.Proxy = "socks5://127.0.0.1:1080";
+
+        Assert.Throws<NullReferenceException>(vm.Shutdown);
+
+        Assert.Contains("socks5://127.0.0.1:1080", File.ReadAllText(_t.SettingsFile));
+        return Task.CompletedTask;
+    });
 }

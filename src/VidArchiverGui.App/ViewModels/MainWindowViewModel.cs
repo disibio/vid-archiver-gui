@@ -37,8 +37,14 @@ public partial class MainWindowViewModel : ObservableObject
         // downloads only cause a write when one is added, finishes or is removed.
         _autosave.Tick += (_, _) =>
         {
-            Downloads.SaveUnfinished();
-            SaveError = host.Save();
+            try
+            {
+                Downloads.SaveUnfinished();
+            }
+            finally
+            {
+                SaveError = host.Save(); // the rest of the settings are saved even if the list couldn't be
+            }
         };
         _autosave.Start();
     }
@@ -104,9 +110,15 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void Shutdown()
     {
-        Downloads.SaveUnfinished();
-        Downloads.CancelEverything();
-        _autosave.Stop();
-        _host.Save();
+        try
+        {
+            Downloads.SaveUnfinished();
+        }
+        finally
+        {
+            Downloads.CancelEverything();
+            _autosave.Stop();
+            _host.Save();
+        }
     }
 }

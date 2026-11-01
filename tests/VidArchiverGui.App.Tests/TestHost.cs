@@ -70,9 +70,12 @@ public sealed class TestHost : IDisposable
             Settings.Downloaders.Add(downloader);
         }
 
-        Host = new AppHost(Settings, new SettingsStore(Path.Combine(_dir, "settings.json")), Dialogs);
+        Host = new AppHost(Settings, new SettingsStore(SettingsFile), Dialogs);
         Host.StatusChanged += Statuses.Add;
     }
+
+    /// <summary>Where <see cref="Host"/> saves the settings.</summary>
+    public string SettingsFile => Path.Combine(_dir, "settings.json");
 
     public AppSettings Settings { get; }
     public FakeDialogs Dialogs { get; } = new();
