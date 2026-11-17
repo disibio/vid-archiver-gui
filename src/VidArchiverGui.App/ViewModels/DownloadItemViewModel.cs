@@ -143,6 +143,12 @@ public partial class DownloadItemViewModel : ObservableObject
 
     partial void OnPauseRequestedChanged(bool value) => _owner.RefreshCommands();
 
+    /// <summary>
+    /// Whether this is one of two or more selected downloads: its right-click menu then acts on all of them (see
+    /// <see cref="DownloadsViewModel.SelectedItems"/>).
+    /// </summary>
+    [ObservableProperty] private bool _inMultiSelection;
+
     /// <summary>The file the last download produced (for a playlist, its last one), if known.</summary>
     internal string? LastFile { get; private set; }
 
@@ -256,10 +262,19 @@ public partial class DownloadItemViewModel : ObservableObject
 
     [RelayCommand] private void Cancel() => CancelInternal();
 
-    [RelayCommand] private Task Remove() => RemoveAsync();
+    [RelayCommand] private Task Remove() => _owner.RemoveAsync([this]);
 
-    /// <summary>See <see cref="DownloadsViewModel.RemoveAsync"/>.</summary>
-    internal Task<bool> RemoveAsync() => _owner.RemoveAsync(this);
+    // The right-click menu's actions for every selected download (shown when InMultiSelection); the row's own buttons
+    // act on it alone.
+    [RelayCommand] private void StartSelected() => _owner.Start(_owner.SelectionWith(this));
+
+    [RelayCommand] private void PauseSelected() => DownloadsViewModel.Pause(_owner.SelectionWith(this));
+
+    [RelayCommand] private void CancelSelected() => DownloadsViewModel.Cancel(_owner.SelectionWith(this));
+
+    [RelayCommand] private void SetPresetOfSelected(Preset preset) => DownloadsViewModel.SetPreset(_owner.SelectionWith(this), preset);
+
+    [RelayCommand] private Task RemoveSelected() => _owner.RemoveAsync(_owner.SelectionWith(this));
 
     [RelayCommand] private Task Browse() => _owner.BrowseDestinationAsync(this);
 

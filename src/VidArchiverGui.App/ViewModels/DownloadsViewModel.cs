@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VidArchiverGui.App.Services;
@@ -25,6 +26,7 @@ public partial class DownloadsViewModel : ObservableObject
         _selectedPreset = host.Settings.DefaultPreset;
         RefreshCookieChoices();
         Items.CollectionChanged += (_, _) => UpdateSummary();
+        SelectedItems.CollectionChanged += OnSelectionChanged;
         host.Settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AppSettings.MaxConcurrentDownloads))
@@ -134,6 +136,89 @@ public partial class DownloadsViewModel : ObservableObject
     [ObservableProperty] private Preset? _selectedPreset;
     [ObservableProperty] private DownloadItemViewModel? _selectedItem;
     [ObservableProperty] private string _summary = "";
+
+    // ---------- selecting several ----------
+
+    /// <summary>
+    /// The rows selected in the list. Ctrl- and Shift-click select more than one; Enter, Delete and the right-click menu
+    /// then act on all of them (see <see cref="SelectionWith"/>).
+    /// </summary>
+    public ObservableCollection<DownloadItemViewModel> SelectedItems { get; } = [];
+
+    private bool _multiSelection;
+
+    /// <summary>Tells each row whether it's one of several selected, which adds actions for all of them to its menu.</summary>
+    private void OnSelectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        var multi = SelectedItems.Count > 1;
+        if (multi != _multiSelection || e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            _multiSelection = multi;
+            foreach (var item in Items)
+            {
+                item.InMultiSelection = multi && SelectedItems.Contains(item);
+            }
+
+            return;
+        }
+
+        // Still several, or still one: only the rows that joined or left the selection change.
+        foreach (DownloadItemViewModel item in e.OldItems ?? Array.Empty<object>())
+        {
+            item.InMultiSelection = false;
+        }
+
+        foreach (DownloadItemViewModel item in e.NewItems ?? Array.Empty<object>())
+        {
+            item.InMultiSelection = multi;
+        }
+    }
+
+    /// <summary>What an action on <paramref name="item"/> applies to: every selected download (in list order) if it's one of them, else just it.</summary>
+    internal IReadOnlyList<DownloadItemViewModel> SelectionWith(DownloadItemViewModel item)
+    {
+        if (!SelectedItems.Contains(item))
+        {
+            return [item];
+        }
+
+        var selected = SelectedItems.ToHashSet();
+        return Items.Where(selected.Contains).ToList();
+    }
+
+    /// <summary>Starts or resumes those of <paramref name="items"/> that can be, like their Start buttons.</summary>
+    internal void Start(IEnumerable<DownloadItemViewModel> items)
+    {
+        foreach (var item in items.Where(i => i.CanStart).ToList())
+        {
+            Enqueue(item);
+        }
+    }
+
+    internal static void Pause(IEnumerable<DownloadItemViewModel> items)
+    {
+        foreach (var item in items.Where(i => i.CanPause).ToList())
+        {
+            item.PauseInternal();
+        }
+    }
+
+    internal static void Cancel(IEnumerable<DownloadItemViewModel> items)
+    {
+        foreach (var item in items.Where(i => i.CanCancel).ToList())
+        {
+            item.CancelInternal();
+        }
+    }
+
+    /// <summary>Gives <paramref name="preset"/> to those of <paramref name="items"/> whose own preset drop-down can still change.</summary>
+    internal static void SetPreset(IEnumerable<DownloadItemViewModel> items, Preset preset)
+    {
+        foreach (var item in items.Where(i => i.CanEdit))
+        {
+            item.Preset = preset;
+        }
+    }
 
     // ---------- adding ----------
 
@@ -424,13 +509,7 @@ public partial class DownloadsViewModel : ObservableObject
     private bool CanPauseAll => Items.Any(i => i.CanPause);
 
     [RelayCommand(CanExecute = nameof(CanPauseAll))]
-    private void PauseAll()
-    {
-        foreach (var item in Items.Where(i => i.CanPause).ToList())
-        {
-            item.PauseInternal();
-        }
-    }
+    private void PauseAll() => Pause(Items);
 
     private bool CanCancelAll => Items.Any(i => i.CanCancel);
 
@@ -446,10 +525,7 @@ public partial class DownloadsViewModel : ObservableObject
             return;
         }
 
-        foreach (var item in Items.Where(i => i.CanCancel).ToList())
-        {
-            item.CancelInternal();
-        }
+        Cancel(Items);
     }
 
     private IEnumerable<DownloadItemViewModel> Clearable => Items.Where(i => i.IsFinished || i.State == DownloadState.Cancelled);
@@ -465,18 +541,28 @@ public partial class DownloadsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Removes the item, after asking if that would stop a download that's running. Returns whether it was removed.</summary>
-    internal async Task<bool> RemoveAsync(DownloadItemViewModel item)
+    /// <summary>Removes the items, after asking if that would stop downloads that are running. Returns whether they were removed.</summary>
+    internal async Task<bool> RemoveAsync(IReadOnlyList<DownloadItemViewModel> items)
     {
-        if (item.State == DownloadState.Downloading && !await _host.Dialogs.ConfirmAsync("Remove download?",
-                $"\"{item.Title}\" is still downloading. Remove it and stop the download? What's downloaded so far stays in its folder.",
-                "Remove", "Keep downloading"))
+        var running = items.Where(i => i.State == DownloadState.Downloading).ToList();
+        if (running.Count > 0)
         {
-            return false;
+            var question = items.Count == 1 ? $"\"{running[0].Title}\" is still downloading. Remove it and stop the download?"
+                : (running.Count == 1 ? $"\"{running[0].Title}\" is still downloading." : $"{running.Count} of them are still downloading.")
+                  + $" Remove {(items.Count == 2 ? "both" : $"all {items.Count}")} and stop {(running.Count == 1 ? "it" : "them")}?";
+            if (!await _host.Dialogs.ConfirmAsync(items.Count == 1 ? "Remove download?" : $"Remove {items.Count} downloads?",
+                    question + $" What's downloaded so far stays in {(running.Count == 1 ? "its folder" : "their folders")}.", "Remove", "Keep downloading"))
+            {
+                return false;
+            }
         }
 
-        item.CancelInternal();
-        Items.Remove(item);
+        foreach (var item in items)
+        {
+            item.CancelInternal();
+            Items.Remove(item);
+        }
+
         return true;
     }
 

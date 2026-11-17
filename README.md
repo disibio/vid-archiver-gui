@@ -84,11 +84,16 @@ fetched from the site.
 Every download shows the link it came from. Use **Copy URL**, or right-click to copy the link, title or folder, or
 to add it again.
 
+To deal with several downloads at once, select them with Ctrl-click, Shift-click or Ctrl+A (Cmd on a Mac), then
+right-click one of them: **Start selected**, **Pause selected**, **Cancel selected**, **Preset for selected** and
+**Remove selected** act on all of them. The buttons on a download still act on that one only.
+
 ### Keyboard
 
 Tab moves through the Downloads tab, including each download's own buttons. With a download selected, **Enter**
 starts or resumes it, **Delete** removes it (asking first if it's still downloading), and **Shift+F10** or the menu key
-opens its right-click menu. Hold **Alt** to see which letter presses each button above the list.
+opens its right-click menu. With several selected, **Enter** and **Delete** act on all of them. Hold **Alt** to see
+which letter presses each button above the list.
 
 ## Folder rules
 

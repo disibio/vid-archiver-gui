@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using VidArchiverGui.App.ViewModels;
 using VidArchiverGui.App.Views;
 using VidArchiverGui.Core.Models;
@@ -46,6 +47,31 @@ public sealed class DownloadsViewTests : DownloadListTests
         _window.KeyPress(key, modifiers, physical, symbol);
         _window.KeyRelease(key, modifiers, physical, symbol);
     }
+
+    /// <summary>Clicks the row's title, as a mouse would; Ctrl-click is <see cref="CommandKey"/>.</summary>
+    private void Click(DownloadItemViewModel item, RawInputModifiers modifiers = RawInputModifiers.None, MouseButton button = MouseButton.Left) =>
+        // Not the link under it, which is the same text until the info is read.
+        Click(_list.ContainerFromItem(item)!.GetVisualDescendants().OfType<TextBlock>().First(t => t is not SelectableTextBlock && t.Text == item.Title),
+            modifiers, button);
+
+    /// <summary>Clicks one of the row's own buttons.</summary>
+    private void ClickButton(DownloadItemViewModel item, string label) =>
+        Click(_list.ContainerFromItem(item)!.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == label));
+
+    private void Click(Control control, RawInputModifiers modifiers = RawInputModifiers.None, MouseButton button = MouseButton.Left)
+    {
+        var at = control.TranslatePoint(new Point(5, 5), _window)!.Value;
+        _window.MouseDown(at, button, modifiers);
+        _window.MouseUp(at, button, modifiers);
+    }
+
+    /// <summary>Ctrl, or Cmd on a Mac.</summary>
+    private RawInputModifiers CommandKey => (RawInputModifiers)_window.GetPlatformSettings()!.HotkeyConfiguration.CommandModifiers;
+
+    private ContextMenu RowMenu(DownloadItemViewModel item) =>
+        _list.ContainerFromItem(item)!.GetVisualDescendants().OfType<Control>().Select(c => c.ContextMenu).Single(m => m is not null)!;
+
+    private static MenuItem MenuEntry(ContextMenu menu, string header) => menu.Items.OfType<MenuItem>().Single(m => m.Header as string == header);
 
     /// <summary>Lets layout and anything posted to the UI thread run.</summary>
     private static async Task Settle()
@@ -97,7 +123,10 @@ public sealed class DownloadsViewTests : DownloadListTests
         var b = await AddAsync("https://fake.test/video/b");
         var c = await AddAsync("https://fake.test/video/c");
 
+        await Settle();
+        Click(c);
         await FocusRow(1);
+        Assert.Equal([c], _vm.SelectedItems); // Tab doesn't select, but the row it reached shows the focus, so the key is for it
         Press(Key.Delete, PhysicalKey.Delete);
         await Settle();
 
@@ -163,6 +192,7 @@ public sealed class DownloadsViewTests : DownloadListTests
 
         Press(Key.Enter, PhysicalKey.Enter);
 
+        Assert.Same(item, _vm.SelectedItem); // so the log shows it
         await Headless.WaitUntil(() => item.State == DownloadState.Completed, "it downloads");
     });
 
@@ -209,6 +239,136 @@ public sealed class DownloadsViewTests : DownloadListTests
         await Settle();
         Assert.False(menu.IsOpen);
         Assert.Contains(_t.Statuses, s => s.StartsWith("Copied URL", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task Ctrl_and_Shift_click_select_several_downloads_that_Enter_starts_and_Delete_removes() => Headless.Run(async () =>
+    {
+        Show();
+        var a = await AddAsync("https://fake.test/video/a");
+        var b = await AddAsync("https://fake.test/video/b");
+        var c = await AddAsync("https://fake.test/video/c");
+        await Settle();
+
+        Click(a);
+        Press(Key.A, PhysicalKey.A, CommandKey, "a");
+        await Settle();
+        Assert.Equal(3, _vm.SelectedItems.Count);
+        Click(a);
+        Assert.Single(_vm.SelectedItems);
+        Click(c, RawInputModifiers.Shift);
+        await Settle();
+        Assert.Equal(3, _vm.SelectedItems.Count);
+        Click(b, CommandKey);
+        await Settle();
+        Assert.Equal([a, c], _vm.SelectedItems.OrderBy(_vm.Items.IndexOf));
+        Assert.Equal([true, false, true], _vm.Items.Select(i => i.InMultiSelection));
+
+        Assert.Same(b, (Focused as ListBoxItem)?.DataContext); // still has the focus, but doesn't show it
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Headless.WaitUntil(() => a.State == DownloadState.Completed && c.State == DownloadState.Completed, "both download");
+        Assert.Equal(DownloadState.Ready, b.State);
+
+        Press(Key.Delete, PhysicalKey.Delete);
+        await Settle();
+        Assert.Equal([b], _vm.Items);
+        Assert.Same(b, (Focused as ListBoxItem)?.DataContext); // the row that took the first one's place
+        Assert.False(b.InMultiSelection);
+        Assert.Empty(_t.Dialogs.Questions);
+    });
+
+    [Fact]
+    public Task Delete_still_skips_a_row_clicked_out_of_the_selection_once_the_focus_comes_back_to_it() => Headless.Run(async () =>
+    {
+        Show();
+        var a = await AddAsync("https://fake.test/video/a");
+        var b = await AddAsync("https://fake.test/video/b");
+        var c = await AddAsync("https://fake.test/video/c");
+        await Settle();
+        Click(a);
+        Click(c, CommandKey);
+        Click(b, CommandKey);
+        Click(b, CommandKey); // out again, keeping the focus
+        await Settle();
+
+        // As after a question, or a visit to another app: the focus leaves the list, then the window puts it back.
+        _window.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "UrlBox").Focus();
+        _list.ContainerFromItem(b)!.Focus(NavigationMethod.Unspecified);
+        await Settle();
+        Assert.Same(b, (Focused as ListBoxItem)?.DataContext);
+
+        Press(Key.Delete, PhysicalKey.Delete);
+        await Settle();
+        Assert.Equal([b], _vm.Items);
+    });
+
+    [Fact]
+    public Task Enter_after_pausing_with_the_mouse_resumes_that_download_not_the_selected_one() => Headless.Run(() => Slowly(async () =>
+    {
+        Show();
+        var a = await AddAsync("https://fake.test/video/a");
+        var b = await AddAsync("https://fake.test/video/b");
+        await Settle();
+        Click(a); // say, to read its log; clicking b's buttons doesn't select b
+        ClickButton(b, "Start");
+        await Headless.WaitUntil(() => b.State == DownloadState.Downloading, "it starts");
+        await Settle();
+        ClickButton(b, "Pause"); // hides, leaving the focus on b's row
+        await WaitUntilStopped(b);
+        await Settle();
+        Assert.Same(b, (Focused as ListBoxItem)?.DataContext);
+        Assert.Equal([a], _vm.SelectedItems);
+
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Settle();
+
+        Assert.NotEqual(DownloadState.Paused, b.State);
+        Assert.Equal(DownloadState.Ready, a.State);
+    }, stepMs: 1000)); // about 20 seconds per video, so it's still downloading when Pause is clicked
+
+    [Fact]
+    public Task The_menu_of_one_of_several_selected_downloads_acts_on_all_of_them() => Headless.Run(async () =>
+    {
+        var other = new Preset { Name = "Other" };
+        _t.Settings.Presets.Add(other);
+        Show();
+        var a = await AddAsync("https://fake.test/video/a");
+        var b = await AddAsync("https://fake.test/video/b");
+        var c = await AddAsync("https://fake.test/video/c");
+        await Settle();
+        Click(a);
+        Click(b, CommandKey);
+
+        Click(a, button: MouseButton.Right);
+        await Settle();
+        var menu = RowMenu(a);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(2, _vm.SelectedItems.Count); // right-clicking a selected row keeps the others selected
+        Assert.True(MenuEntry(menu, "Start selected").IsVisible);
+        Assert.False(MenuEntry(menu, "Remove").IsVisible);
+        Headless.Capture(_window, "selection-menu");
+
+        var presets = MenuEntry(menu, "Preset for selected");
+        presets.IsSubMenuOpen = true;
+        await Settle();
+        var pick = (MenuItem)presets.ContainerFromItem(other)!;
+        Assert.Equal("Other", pick.Header);
+        pick.Command!.Execute(pick.CommandParameter);
+        Assert.Equal([other, other], new[] { a.Preset, b.Preset });
+        Assert.NotSame(other, c.Preset);
+
+        await ((IAsyncRelayCommand)MenuEntry(menu, "Remove selected").Command!).ExecuteAsync(null);
+        menu.Close();
+        await Settle();
+        Assert.Equal([c], _vm.Items);
+
+        Click(c, button: MouseButton.Right);
+        await Settle();
+        Assert.Equal([c], _vm.SelectedItems);
+        menu = RowMenu(c);
+        Assert.True(MenuEntry(menu, "Remove").IsVisible); // one row: the menu as before
+        Assert.False(MenuEntry(menu, "Start selected").IsVisible);
+        menu.Close();
     });
 
     [Fact]

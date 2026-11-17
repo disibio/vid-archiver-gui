@@ -17,13 +17,29 @@ public partial class DownloadsView : UserControl
         // the window is big again.
         SizeChanged += (_, _) => LogBox.MaxHeight = MaxLogHeight;
         Loaded += FocusUrlBoxOnce;
-        Queue.AddHandler(KeyDownEvent, OnQueueKeyDown, handledEventsToo: true); // the list marks Enter handled for its selection
+        // On the way down, before the list: on Enter it would select the focused row alone, losing the others selected.
+        Queue.AddHandler(KeyDownEvent, OnQueueKeyDown, RoutingStrategies.Tunnel);
         LogBox.PropertyChanged += OnLogTextChanged;
-        Queue.AddHandler(GotFocusEvent, (_, e) => _queueFocusMethod = e.NavigationMethod);
+        // Handled ones too: the list marks a row's own focus handled.
+        Queue.AddHandler(GotFocusEvent, OnQueueGotFocus, handledEventsToo: true);
         Queue.AddHandler(LostFocusEvent, OnQueueLostFocus);
     }
 
+    // How the focus got to the element in the list that has it, or had it last.
     private NavigationMethod _queueFocusMethod;
+    private object? _queueFocused;
+
+    private void OnQueueGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        // The focus coming back to the same element (Unspecified), when the window is active again after a question or
+        // another app, isn't a new way of getting there.
+        if (e.NavigationMethod != NavigationMethod.Unspecified || !ReferenceEquals(e.Source, _queueFocused))
+        {
+            _queueFocusMethod = e.NavigationMethod;
+        }
+
+        _queueFocused = e.Source;
+    }
 
     /// <summary>
     /// Start, Pause and Cancel hide themselves once pressed, which would leave nothing focused and send the next Tab
@@ -42,7 +58,9 @@ public partial class DownloadsView : UserControl
         {
             if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null && row.IsEffectivelyVisible)
             {
-                row.Focus(_queueFocusMethod == NavigationMethod.Pointer ? NavigationMethod.Pointer : NavigationMethod.Directional);
+                // Not as a click (Pointer), which would hand the keys to the rows selected instead (see KeyTargets); like
+                // a click, Unspecified shows no outline.
+                row.Focus(_queueFocusMethod == NavigationMethod.Pointer ? NavigationMethod.Unspecified : NavigationMethod.Directional);
             }
         });
     }
@@ -71,12 +89,13 @@ public partial class DownloadsView : UserControl
     }
 
     /// <summary>
-    /// Keys for the download whose row has the focus: Delete removes it, Enter starts or resumes it, and Shift+F10 or the
-    /// menu key opens its right-click menu. Only the row itself, so its folder box and drop-downs keep their keys.
+    /// Keys for the download whose row has the focus, and the others selected with it: Delete removes them, Enter starts
+    /// or resumes them, and Shift+F10 or the menu key opens the row's right-click menu. Only the row itself, so its folder
+    /// box and drop-downs keep their keys.
     /// </summary>
     private async void OnQueueKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Source is not ListBoxItem { DataContext: DownloadItemViewModel item } row)
+        if (e.Source is not ListBoxItem { DataContext: DownloadItemViewModel item } row || DataContext is not DownloadsViewModel vm)
         {
             return;
         }
@@ -85,22 +104,29 @@ public partial class DownloadsView : UserControl
         if (plain && (e.Key == Key.Delete || (e.Key == Key.Back && OperatingSystem.IsMacOS())))
         {
             e.Handled = true;
-            var index = Queue.IndexFromContainer(row);
-            if (!await item.RemoveAsync())
+            var removing = KeyTargets(vm, item);
+            var index = vm.Items.IndexOf(removing[0]);
+            if (!await vm.RemoveAsync(removing))
             {
-                row.Focus(NavigationMethod.Directional);
+                // Back from the question the way it had the focus, so another Delete acts on the same rows.
+                row.Focus(_queueFocusMethod == NavigationMethod.Pointer ? NavigationMethod.Pointer : NavigationMethod.Directional);
             }
             else if (Queue.ItemCount > 0)
             {
-                // Keep the keyboard in the list, on the row that took this one's place (or the new last one).
+                // Keep the keyboard in the list, on the row that took the first one's place (or the new last one).
                 Queue.SelectedIndex = Math.Min(index, Queue.ItemCount - 1);
                 Dispatcher.UIThread.Post(() => Queue.ContainerFromIndex(Queue.SelectedIndex)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
             }
         }
-        else if (plain && e.Key == Key.Enter && item.CanStart)
+        else if (plain && e.Key == Key.Enter && KeyTargets(vm, item) is var starting && starting.Any(i => i.CanStart))
         {
             e.Handled = true;
-            item.StartCommand.Execute(null);
+            if (!row.IsSelected && starting.Contains(item))
+            {
+                Queue.SelectedItem = item; // as the list does on Enter, so the log shows the download just started
+            }
+
+            vm.Start(starting);
         }
         else if ((plain && e.Key == Key.Apps) || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
         {
@@ -122,6 +148,16 @@ public partial class DownloadsView : UserControl
             }
         }
     }
+
+    /// <summary>
+    /// What a key pressed on <paramref name="item"/>'s row acts on: it, and the others selected with it. A row reached
+    /// with the keyboard shows that it has the focus, but one that has it from a click without being selected (such as a
+    /// Ctrl-click that took it out of the selection) doesn't, so the key acts on the rows that show as selected instead.
+    /// </summary>
+    private IReadOnlyList<DownloadItemViewModel> KeyTargets(DownloadsViewModel vm, DownloadItemViewModel item) =>
+        _queueFocusMethod == NavigationMethod.Pointer && vm.SelectedItems.Count > 0 && !vm.SelectedItems.Contains(item)
+            ? vm.SelectionWith(vm.SelectedItems[0])
+            : vm.SelectionWith(item);
 
     /// <summary>At launch, so a link can be pasted straight away (not on later visits to the tab).</summary>
     private void FocusUrlBoxOnce(object? sender, RoutedEventArgs e)

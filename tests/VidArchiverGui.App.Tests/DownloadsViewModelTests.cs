@@ -383,6 +383,31 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     }));
 
     [Fact]
+    public Task Removing_several_selected_downloads_asks_once_if_one_is_still_downloading() => Headless.Run(() => Slowly(async () =>
+    {
+        var running = await AddAsync("https://fake.test/video/running");
+        var waiting = await AddAsync("https://fake.test/video/waiting");
+        var unselected = await AddAsync("https://fake.test/video/unselected");
+        running.StartCommand.Execute(null);
+        await Headless.WaitUntil(() => running.State == DownloadState.Downloading, "it starts");
+        _vm.SelectedItems.Add(running);
+        _vm.SelectedItems.Add(waiting);
+
+        _t.Dialogs.Answers.Enqueue(false);
+        await waiting.RemoveSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(3, _vm.Items.Count);
+        Assert.Equal(DownloadState.Downloading, running.State);
+
+        _t.Dialogs.Answers.Enqueue(true);
+        await waiting.RemoveSelectedCommand.ExecuteAsync(null);
+        Assert.Equal([unselected], _vm.Items);
+        Assert.All(_t.Dialogs.Questions, q => Assert.Equal(
+            "\"running\" is still downloading. Remove both and stop it? What's downloaded so far stays in its folder.", q));
+        await WaitUntilStopped(running);
+        Assert.Equal(DownloadState.Cancelled, running.State);
+    }, stepMs: 1000));
+
+    [Fact]
     public Task Pause_all_also_pauses_downloads_whose_info_is_still_being_read() => Headless.Run(async () =>
     {
         _t.Settings.AutoStartDownloads = true;

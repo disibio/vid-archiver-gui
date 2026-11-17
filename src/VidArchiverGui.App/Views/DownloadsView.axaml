@@ -58,8 +58,9 @@
       </StackPanel>
     </v:SplitToolbarPanel>
 
-    <!-- Queue -->
+    <!-- Queue. Ctrl- or Shift-click selects several, for Enter, Delete and the right-click menu to act on. -->
     <ListBox x:Name="Queue" Grid.Row="2" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+             SelectionMode="Multiple" SelectedItems="{Binding SelectedItems, Mode=OneWay}"
              KeyboardNavigation.TabNavigation="Continue">
       <ListBox.ItemsPanel>
         <ItemsPanelTemplate>
@@ -71,6 +72,21 @@
           <DockPanel Margin="0,4" Background="Transparent">
             <DockPanel.ContextMenu>
               <ContextMenu>
+                <!-- With several rows selected: actions for all of them. -->
+                <MenuItem Header="Start selected" Command="{Binding StartSelectedCommand}" IsVisible="{Binding InMultiSelection}" />
+                <MenuItem Header="Pause selected" Command="{Binding PauseSelectedCommand}" IsVisible="{Binding InMultiSelection}" />
+                <MenuItem Header="Cancel selected" Command="{Binding CancelSelectedCommand}" IsVisible="{Binding InMultiSelection}" />
+                <MenuItem Header="Preset for selected" ItemsSource="{Binding Presets}" IsVisible="{Binding InMultiSelection}">
+                  <MenuItem.Styles>
+                    <Style Selector="MenuItem > MenuItem" x:DataType="m:Preset">
+                      <Setter Property="Header" Value="{Binding Name}" />
+                      <Setter Property="Command" Value="{Binding $parent[MenuItem].((vm:DownloadItemViewModel)DataContext).SetPresetOfSelectedCommand}" />
+                      <Setter Property="CommandParameter" Value="{Binding}" />
+                    </Style>
+                  </MenuItem.Styles>
+                </MenuItem>
+                <Separator IsVisible="{Binding InMultiSelection}" />
+                <!-- This row. -->
                 <MenuItem Header="Copy URL" Command="{Binding CopyUrlCommand}" />
                 <MenuItem Header="Copy title" Command="{Binding CopyTitleCommand}" />
                 <MenuItem Header="Copy folder path" Command="{Binding CopyFolderCommand}" />
@@ -78,7 +94,8 @@
                 <MenuItem Header="Add this URL again" Command="{Binding AddAgainCommand}" />
                 <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" />
                 <Separator />
-                <MenuItem Header="Remove" Command="{Binding RemoveCommand}" />
+                <MenuItem Header="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding !InMultiSelection}" />
+                <MenuItem Header="Remove selected" Command="{Binding RemoveSelectedCommand}" IsVisible="{Binding InMultiSelection}" />
               </ContextMenu>
             </DockPanel.ContextMenu>
 
