@@ -186,7 +186,7 @@ and when downloading it.
 | The site changed and yt-dlp can't read it ("Unable to extract", nsig/signature errors, missing formats), or the site refuses the download ("HTTP Error 403") | Tries your other downloaders of the same type in order (e.g. stable, then nightly, then master, then your forks), installing them first if needed. Whichever one works is remembered for that video. You can turn this off in Settings > Downloaders. |
 | Needs a login (bot check, age limit, members-only) | Stops and suggests picking cookies. It never adds cookies on its own. |
 | Can't read the browser's cookies | Stops and suggests closing the browser, using Firefox, or using a cookies.txt |
-| Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently |
+| Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently. Downloads from the same site that haven't started are paused, since they'd be refused too, and a playlist stops there. Ones already downloading, and other sites', carry on. Click **Start all** when you want to try again |
 | Video is gone (private, removed, blocked in your country, unsupported link) | Stops, since nothing else would help. In a playlist, the other videos are still downloaded, and it shows as done with a note saying how many couldn't be |
 
 ## Download gently

@@ -147,6 +147,49 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task A_rate_limit_pauses_only_that_sites_downloads_that_have_not_started() => Headless.Run(() => Slowly(async () =>
+    {
+        _t.Settings.MaxConcurrentDownloads = 2;
+        var running = await AddAsync("https://fake.test/video/running");
+        running.StartCommand.Execute(null);
+        await Headless.WaitUntil(() => running.Progress > 0, "it's downloading");
+
+        var limited = await AddAsync("https://fake.test/video/refused?limited");
+        var waiting = new[] { await AddAsync("https://fake.test/video/a"), await AddAsync("https://fake.test/video/b") };
+        var elsewhere = await AddAsync("https://other.fake.test/video/c");
+        _vm.StartAllCommand.Execute(null);
+        await WaitUntilStopped(limited);
+
+        Assert.Equal(DownloadState.Failed, limited.State);
+        Assert.EndsWith("2 downloads from this site that hadn't started are paused too. Press Start all to carry on.", limited.Error);
+        Assert.Equal(DownloadState.Downloading, running.State);
+        await WaitUntilStopped(running);
+        await WaitUntilStopped(elsewhere);
+        Assert.Equal(DownloadState.Completed, running.State);
+        Assert.Equal(DownloadState.Completed, elsewhere.State);
+        Assert.All(waiting, w => Assert.Equal(DownloadState.Paused, w.State));
+        Assert.All(waiting, w => Assert.Equal(0, Runs(w)));
+
+        await limited.RemoveCommand.ExecuteAsync(null); // the site lets downloads through again
+        _vm.StartAllCommand.Execute(null);
+        await Headless.WaitUntil(() => waiting.All(w => w.State == DownloadState.Completed), "the rest download");
+    }));
+
+    [Fact]
+    public Task A_playlist_stops_at_the_first_video_refused_by_a_rate_limit() => Headless.Run(() => Slowly(async () =>
+    {
+        var item = await AddAsync("https://fake.test/playlist/9?limited=2");
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Equal(DownloadState.Failed, item.State);
+        Assert.StartsWith("[fake] v2: Video unavailable.", item.Error);
+        Assert.EndsWith("The rest of the playlist wasn't tried. Press Start to carry on with it.", item.Error);
+        Assert.DoesNotContain("item 9 of 9", item.LogText);
+        Assert.True(File.Exists(Path.Combine(_folder, "Fake video 1.mkv")));
+    }));
+
+    [Fact]
     public Task Open_folder_selects_the_downloaded_file_while_it_exists() => Headless.Run(async () =>
     {
         var item = await AddAsync("https://fake.test/playlist/2");

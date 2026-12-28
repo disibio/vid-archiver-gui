@@ -343,6 +343,7 @@ public partial class DownloadsViewModel : ObservableObject
             if (item.State == DownloadState.Failed)
             {
                 AddToBatch(item); // counts in the "all done" notification, like a download that failed
+                PauseWaitingIfRateLimited(item);
             }
 
             AdvanceQueue(); // look up the next one, whether this one is in line, failed or was stopped
@@ -456,8 +457,34 @@ public partial class DownloadsViewModel : ObservableObject
             AddToBatch(item);
         }
 
+        PauseWaitingIfRateLimited(item);
         AdvanceQueue();
         NotifyIfQueueDone();
+    }
+
+    /// <summary>
+    /// When a site refuses <paramref name="item"/> for making too many requests, pauses the downloads from that site that
+    /// haven't started, as each would only be refused too. Those already downloading, and other sites', carry on.
+    /// </summary>
+    private void PauseWaitingIfRateLimited(DownloadItemViewModel item)
+    {
+        if (!item.RateLimited || item.State != DownloadState.Failed)
+        {
+            return;
+        }
+
+        var waiting = Items.Where(i => i.State is DownloadState.Queued or DownloadState.Resolving && i.CanPause
+                                       && DownloadQueue.SameSite(i.Url, item.Url)).ToList();
+        if (waiting.Count == 0)
+        {
+            return;
+        }
+
+        Pause(waiting);
+        var note = (waiting.Count == 1 ? "1 download from this site that hadn't started is" : $"{waiting.Count} downloads from this site that hadn't started are")
+                   + " paused too. Press Start all to carry on.";
+        item.Error += Environment.NewLine + note;
+        _host.SetStatus("The site is limiting requests. " + note);
     }
 
     /// <summary>Counts a download that ended in the next "all done" notification, once even if it's tried again meanwhile.</summary>

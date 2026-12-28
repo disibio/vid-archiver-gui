@@ -5,6 +5,8 @@
 // Add ?fail to make the download fail, or set FAKEYTDLP_INFO_FAIL=1 to make reading the info (-J) fail. With
 // ?members, reading the info fails unless cookies are given. With ?private=<n>, a playlist's nth video is private: the
 // others still download and it exits with 1, as yt-dlp does.
+// With ?limited, reading a video's info fails because of too many requests; with ?limited=<n>, a playlist's videos from
+// the nth on do, one after another. Any subdomain of fake.test works too, as another site.
 // FAKEYTDLP_INFO_MS makes reading the info take that long.
 // FAKEYTDLP_STEP_MS sets the pause between progress lines (default 20 ms). With --write-thumbnail, a 1x1 PNG is
 // written beside each video, or a copy of the image FAKEYTDLP_THUMBNAIL names.
@@ -31,7 +33,7 @@ if (options.Contains("--version"))
     return 0;
 }
 
-if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host != "fake.test")
+if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Host != "fake.test" && !uri.Host.EndsWith(".fake.test", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine($"ERROR: Unsupported URL: {url}");
     return 1;
@@ -43,6 +45,7 @@ var name = segments.Length > 1 ? Uri.UnescapeDataString(segments[1]) : "video";
 var count = isPlaylist && int.TryParse(name, out var n) ? n : 1;
 var titles = isPlaylist ? Enumerable.Range(1, count).Select(i => $"Fake video {i}").ToList() : [name];
 
+const string Limited = "Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour.";
 if (options.Contains("-J"))
 {
     if (int.TryParse(Environment.GetEnvironmentVariable("FAKEYTDLP_INFO_MS"), out var infoMs))
@@ -53,6 +56,12 @@ if (options.Contains("-J"))
     if (uri.Query.Contains("members") && !options.Contains("--cookies") && !options.Contains("--cookies-from-browser"))
     {
         Console.Error.WriteLine("ERROR: [fake] " + name + ": Join this channel to get access to members-only content");
+        return 1;
+    }
+
+    if (uri.Query == "?limited")
+    {
+        Console.Error.WriteLine($"ERROR: [fake] {name}: {Limited}");
         return 1;
     }
 
@@ -91,6 +100,7 @@ var writeThumbnail = options.Contains("--write-thumbnail");
 var printToFile = Pairs("--print-to-file").Where(p => p.Template == "after_move:filepath").Select(p => p.File).ToList();
 var privateItem = isPlaylist && uri.Query.StartsWith("?private=", StringComparison.Ordinal)
     && int.TryParse(uri.Query["?private=".Length..], out var p) && p <= count ? p : 0;
+var limitedFrom = uri.Query.StartsWith("?limited=", StringComparison.Ordinal) && int.TryParse(uri.Query["?limited=".Length..], out var l) ? l : int.MaxValue;
 Directory.CreateDirectory(folder);
 
 for (var i = 0; i < titles.Count; i++)
@@ -103,6 +113,13 @@ for (var i = 0; i < titles.Count; i++)
     if (i + 1 == privateItem)
     {
         Console.Error.WriteLine($"ERROR: [fake] v{i + 1}: Private video. Sign in if you've been granted access to this video");
+        continue;
+    }
+
+    if (i + 1 >= limitedFrom)
+    {
+        Thread.Sleep(stepMs);
+        Console.Error.WriteLine($"ERROR: [fake] v{i + 1}: {Limited}");
         continue;
     }
 
@@ -140,7 +157,7 @@ for (var i = 0; i < titles.Count; i++)
     }
 }
 
-return privateItem > 0 ? 1 : 0;
+return privateItem > 0 || limitedFrom <= titles.Count ? 1 : 0;
 
 string Download(string path)
 {
