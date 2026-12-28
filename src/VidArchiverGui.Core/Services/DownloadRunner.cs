@@ -33,16 +33,21 @@ public static class DownloadRunner
 
     /// <summary>
     /// Slower but far less likely to be throttled or hit "confirm you're not a bot": a pause before each request and
-    /// between videos, and exponential back-off on retries. They go before the preset, so a preset's own values win.
+    /// between videos and subtitle files, and exponential back-off on retries. They go before the preset, so a preset's
+    /// own values win.
     /// </summary>
     public static IReadOnlyList<string> GentleArgs(DownloaderFlavor flavor) => flavor == DownloaderFlavor.YtDlp
         ?
         [
-            "--sleep-requests", "1", "--sleep-interval", "5", "--max-sleep-interval", "15",
+            .. GentleLookupArgs(flavor), "--sleep-interval", "5", "--max-sleep-interval", "15", "--sleep-subtitles", "3",
             "--retry-sleep", "http:exp=1:60", "--retry-sleep", "fragment:exp=1:60", "--retry-sleep", "extractor:exp=1:60",
             "--extractor-retries", "5",
         ]
         : ["--sleep-interval", "5", "--max-sleep-interval", "15"]; // youtube-dl has no --sleep-requests/--retry-sleep
+
+    /// <summary>The part of <see cref="GentleArgs"/> for reading a link's info, which only makes requests.</summary>
+    public static IReadOnlyList<string> GentleLookupArgs(DownloaderFlavor flavor) =>
+        flavor == DownloaderFlavor.YtDlp ? ["--sleep-requests", "1"] : [];
 
     public static List<string> BuildArguments(DownloadRequest request, string? ffmpegLocation, IReadOnlyList<string>? extraArgs = null)
     {

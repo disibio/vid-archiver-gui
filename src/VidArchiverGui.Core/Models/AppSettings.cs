@@ -39,7 +39,7 @@ public partial class AppSettings : ObservableObject
     /// <summary>Ask before "Cancel all" stops downloads that are running.</summary>
     [ObservableProperty] private bool _confirmCancelAll = true;
 
-    /// <summary>Pause between requests and videos and back off longer on errors (see <see cref="Services.DownloadRunner.GentleArgs"/>).</summary>
+    /// <summary>Pause between requests, videos and subtitle files, and back off longer on errors (see <see cref="Services.DownloadRunner.GentleArgs"/>).</summary>
     [ObservableProperty] private bool _gentleDownloads;
 
     /// <summary>

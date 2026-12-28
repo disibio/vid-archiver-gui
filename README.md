@@ -150,7 +150,7 @@ each download's log, with user names and passwords hidden.
 |---|---|---|---|
 | `--ignore-errors` | While **Keep downloading when subtitles, comments or the thumbnail can't be fetched** is on in Settings > Downloads (it is by default) | If an extra like subtitles can't be downloaded (for example "HTTP Error 429: Too Many Requests"), the video is still saved and the log shows a warning, instead of the whole download failing | Yes: add `--abort-on-error`, or turn the setting off |
 | `--restrict-filenames` | Only with **Use only plain ASCII in folder and file names** on in Settings > Downloads | File names in plain ASCII, like the folders | Yes: add `--no-restrict-filenames`, or turn the setting off |
-| `--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`, `--retry-sleep`, `--extractor-retries` | Only with [Download gently](#download-gently) on | Fewer throttles and bot checks | Yes: a preset's own values win |
+| `--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`, `--sleep-subtitles`, `--retry-sleep`, `--extractor-retries` | Only with [Download gently](#download-gently) on | Fewer throttles and bot checks | Yes: a preset's own values win |
 | `--proxy <address>` | Only when you fill in [Proxy](#proxy) in Settings | Sends lookups and downloads through that proxy | Yes: a preset's own `--proxy` wins |
 | `--cookies-from-browser` or `--cookies` | Only when you pick [cookies](#cookies) | Logging in | No: your pick replaces the preset's cookie options |
 | `-P <folder>` (yt-dlp) or `-o <folder>/...` (youtube-dl) | Always | Saves to the folder from your folder rules | No: the app's folder wins, and a relative `-o` ends up inside it |
@@ -165,8 +165,8 @@ Everything else is up to you. Options are read left to right and the last one wi
 repeats one of these.
 
 To look up a link, the app runs `-J --flat-playlist --playlist-items 1 --no-warnings --encoding utf-8 --ignore-config`, plus the
-preset's login options (like `--cookies-from-browser`, `--cookies` and `--proxy`) and your [proxy](#proxy). It
-downloads nothing.
+preset's login options (like `--cookies-from-browser`, `--cookies` and `--proxy`) and your [proxy](#proxy). With
+[Download gently](#download-gently) on, it also adds `--sleep-requests 1`. It downloads nothing.
 
 Presets can be exported and imported with **Export…** and **Import…** on the Presets tab, the same way as folder
 rules. If you're moving to another computer, import your presets before your rules, since rules find their preset by
@@ -191,10 +191,11 @@ and when downloading it.
 
 ## Download gently
 
-Turn this on in **Settings > Downloads**. Every download waits 1 second before each request and 5 to 15 seconds
-between videos, and waits longer after each failed retry (up to a minute). It's slower, but sites are much less likely
-to throttle you or start asking you to sign in. It's worth using when archiving a whole channel, ideally with only one
-download running at a time. If a preset has its own `--sleep-*` or `--retry-sleep` options, those win.
+Turn this on in **Settings > Downloads**. Every download waits 1 second before each request, 5 to 15 seconds between
+videos and 3 seconds before each subtitle file, and waits longer after each failed retry (up to a minute). Looking up a
+link waits 1 second before each request too. It's slower, but sites are much less likely to throttle you or start asking
+you to sign in. It's worth using when archiving a whole channel, ideally with only one download running at a time. If a
+preset has its own `--sleep-*` or `--retry-sleep` options, those win for downloads.
 
 ## Cookies
 

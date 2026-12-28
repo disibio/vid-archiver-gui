@@ -344,7 +344,7 @@ public partial class DownloadItemViewModel : ObservableObject
                 try
                 {
                     var cookieArgs = Cookies.Args(settings, CookieId, downloader.Flavor);
-                    Info = await MetadataService.FetchAsync(Url, presetArgs, downloader, cookieArgs, settings.Proxy, attemptCt);
+                    Info = await MetadataService.FetchAsync(Url, presetArgs, downloader, cookieArgs, settings.Proxy, settings.GentleDownloads, attemptCt);
                     return null;
                 }
                 catch (DownloaderException e)

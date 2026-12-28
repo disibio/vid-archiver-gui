@@ -187,7 +187,7 @@
       </CheckBox>
       <CheckBox IsChecked="{Binding Settings.GentleDownloads}">
         <TextBlock TextWrapping="Wrap"
-                   Text="Download gently: pause between requests and videos, and wait longer before retrying. Slower, but much less likely to be throttled or asked to sign in. Recommended for archiving whole channels, together with 1 simultaneous download." />
+                   Text="Download gently: pause between requests, videos and subtitle files, and wait longer before retrying. Slower, but much less likely to be throttled or asked to sign in. Recommended for archiving whole channels, together with 1 simultaneous download." />
       </CheckBox>
 
       <StackPanel Spacing="6" IsVisible="{Binding CanCheckForAppUpdates}">
