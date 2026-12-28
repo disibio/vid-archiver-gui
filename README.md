@@ -155,7 +155,7 @@ each download's log.
 | `--cookies-from-browser` or `--cookies` | Only when you pick [cookies](#cookies) | Logging in | No: your pick replaces the preset's cookie options |
 | `-P <folder>` (yt-dlp) or `-o <folder>/...` (youtube-dl) | Always | Saves to the folder from your folder rules | No: the app's folder wins, and a relative `-o` ends up inside it |
 | `--ffmpeg-location` | When the app installed ffmpeg, or you chose one in Settings | Uses that ffmpeg for merging and embedding | No: the app's ffmpeg wins |
-| `--js-runtimes deno:<path>` | yt-dlp, when it uses the Deno the app installed (Deno isn't on PATH) | YouTube needs a JavaScript runtime | It adds to any `--js-runtimes` in the preset |
+| `--js-runtimes deno:<path>` | yt-dlp, when the app installed Deno | YouTube needs a JavaScript runtime | It adds to any `--js-runtimes` in the preset |
 | `--newline`, `--encoding utf-8` | Always | Lets the app read the progress and non-English titles | No |
 | `--ignore-config` | Always | A yt-dlp config file of your own (such as `%APPDATA%\yt-dlp\config.txt` or `~/.config/yt-dlp/config`) could otherwise save files somewhere your folder rules didn't pick, or hide the progress | A preset can still load one with `--config-locations <file>` |
 | `--progress-template ...` | yt-dlp | Shows the progress bar | No |
@@ -255,7 +255,7 @@ goes into its own data folder and is checked against the publisher's SHA-256 che
 | Archive folder | `--download-archive` needs the folder to exist. The app creates its own default folder; for a folder you chose, you pick **Create folder** or **Choose folder…** | One click | One click | One click |
 
 If you've already installed any of these yourself (on your PATH, through Homebrew, or in `~/.local/bin`), the app
-uses those.
+uses those, unless it has installed its own copy. It offers to if your deno is too old for yt-dlp.
 
 ## Supported systems
 

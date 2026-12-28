@@ -31,12 +31,25 @@ public class SetupTests
         Assert.False(p.HasEjs);
     }
 
+    [Theory]
+    [InlineData("deno-2.2.0 (unsupported)", false, true)]
+    [InlineData("deno-2.2.0 (unsupported), node-24.1.0", true, false)]
+    [InlineData("deno (unknown)", false, false)]
+    [InlineData("none (disabled)", false, false)]
+    public void A_js_runtime_yt_dlp_will_not_use_does_not_count(string runtimes, bool usable, bool outdated)
+    {
+        var p = YtDlpProbe.Parse("[debug] JS runtimes: " + runtimes);
+        Assert.Equal(usable, p.HasJsRuntime);
+        Assert.Equal(outdated, p.HasOutdatedJsRuntime);
+    }
+
     [Fact]
     public void Probe_without_header_knows_nothing()
     {
         var p = YtDlpProbe.Parse("youtube-dl: error: no such option: -v");
         Assert.Null(p.HasFfmpeg);
         Assert.Null(p.HasJsRuntime);
+        Assert.False(p.HasOutdatedJsRuntime);
     }
 
     [Theory]

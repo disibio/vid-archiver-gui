@@ -57,7 +57,17 @@ public sealed record SetupItem(string Name, SetupStatus Status, string Detail, s
 /// <summary>What yt-dlp itself reports it can use, from the header of <c>yt-dlp -v</c>.</summary>
 public sealed record YtDlpProbe(bool? HasFfmpeg, string? JsRuntimes, bool? HasEjs)
 {
-    public bool? HasJsRuntime => JsRuntimes is null ? null : !JsRuntimes.Equals("none", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether yt-dlp has a JavaScript runtime it will use. It also lists ones it won't, such as
+    /// "deno-2.2.0 (unsupported)" for one that's too old.
+    /// </summary>
+    public bool? HasJsRuntime => JsRuntimes?.Split(',', StringSplitOptions.TrimEntries).Any(r =>
+        !r.StartsWith("none", StringComparison.OrdinalIgnoreCase) && !r.EndsWith(Unsupported, StringComparison.Ordinal)
+        && !r.EndsWith("(unknown)", StringComparison.Ordinal));
+
+    public bool HasOutdatedJsRuntime => HasJsRuntime == false && JsRuntimes!.Contains(Unsupported, StringComparison.Ordinal);
+
+    private const string Unsupported = "(unsupported)";
 
     public static YtDlpProbe Parse(string output)
     {
@@ -170,7 +180,8 @@ public sealed class SetupChecker(AppSettings settings)
             else
             {
                 rows.Add(new SetupItem(DenoName, SetupStatus.Missing,
-                    ToolManager.HasOtherJsRuntime ? "Node.js/Bun is installed, but yt-dlp only uses deno by default." : "Not found.",
+                    probe is { HasOutdatedJsRuntime: true } ? $"{probe.JsRuntimes}: too old for this yt-dlp. Installing gives the app its own, newer copy."
+                        : ToolManager.HasOtherJsRuntime ? "Node.js/Bun is installed, but yt-dlp only uses deno by default." : "Not found.",
                     DenoWhy) { Fix = SetupFix.InstallDeno });
             }
 
