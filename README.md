@@ -144,18 +144,18 @@ you can split options over several lines, and lines starting with `#` are commen
 ### What the app adds
 
 The app adds a few options of its own to every download. The full command, including these, is shown at the top of
-each download's log.
+each download's log, with user names and passwords hidden.
 
 | Option | When | Why | Can a preset change it? |
 |---|---|---|---|
 | `--ignore-errors` | While **Keep downloading when subtitles, comments or the thumbnail can't be fetched** is on in Settings > Downloads (it is by default) | If an extra like subtitles can't be downloaded (for example "HTTP Error 429: Too Many Requests"), the video is still saved and the log shows a warning, instead of the whole download failing | Yes: add `--abort-on-error`, or turn the setting off |
 | `--restrict-filenames` | Only with **Use only plain ASCII in folder and file names** on in Settings > Downloads | File names in plain ASCII, like the folders | Yes: add `--no-restrict-filenames`, or turn the setting off |
-| `--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`, `--retry-sleep`, `--extractor-retries` | Only with [Download gently](#download-gently) on | Fewer throttles and bot checks | Yes: a preset's own values win |
+| `--sleep-requests`, `--sleep-interval`, `--max-sleep-interval`, `--sleep-subtitles`, `--retry-sleep`, `--extractor-retries` | Only with [Download gently](#download-gently) on | Fewer throttles and bot checks | Yes: a preset's own values win |
 | `--proxy <address>` | Only when you fill in [Proxy](#proxy) in Settings | Sends lookups and downloads through that proxy | Yes: a preset's own `--proxy` wins |
 | `--cookies-from-browser` or `--cookies` | Only when you pick [cookies](#cookies) | Logging in | No: your pick replaces the preset's cookie options |
 | `-P <folder>` (yt-dlp) or `-o <folder>/...` (youtube-dl) | Always | Saves to the folder from your folder rules | No: the app's folder wins, and a relative `-o` ends up inside it |
 | `--ffmpeg-location` | When the app installed ffmpeg, or you chose one in Settings | Uses that ffmpeg for merging and embedding | No: the app's ffmpeg wins |
-| `--js-runtimes deno:<path>` | yt-dlp, when it uses the Deno the app installed (Deno isn't on PATH) | YouTube needs a JavaScript runtime | It adds to any `--js-runtimes` in the preset |
+| `--js-runtimes deno:<path>` | yt-dlp, when the app installed Deno | YouTube needs a JavaScript runtime | It adds to any `--js-runtimes` in the preset |
 | `--newline`, `--encoding utf-8` | Always | Lets the app read the progress and non-English titles | No |
 | `--ignore-config` | Always | A yt-dlp config file of your own (such as `%APPDATA%\yt-dlp\config.txt` or `~/.config/yt-dlp/config`) could otherwise save files somewhere your folder rules didn't pick, or hide the progress | A preset can still load one with `--config-locations <file>` |
 | `--progress-template ...` | yt-dlp | Shows the progress bar | No |
@@ -165,15 +165,15 @@ Everything else is up to you. Options are read left to right and the last one wi
 repeats one of these.
 
 To look up a link, the app runs `-J --flat-playlist --playlist-items 1 --no-warnings --encoding utf-8 --ignore-config`, plus the
-preset's login options (like `--cookies-from-browser`, `--cookies` and `--proxy`) and your [proxy](#proxy). It
-downloads nothing.
+preset's login options (like `--cookies-from-browser`, `--cookies` and `--proxy`) and your [proxy](#proxy). With
+[Download gently](#download-gently) on, it also adds `--sleep-requests 1`. It downloads nothing.
 
 Presets can be exported and imported with **Export…** and **Import…** on the Presets tab, the same way as folder
 rules. If you're moving to another computer, import your presets before your rules, since rules find their preset by
 name. When you replace your presets, an imported preset with the same name as one of yours takes its place, so rules
 using it keep working. Paths inside a preset's options (such as `--download-archive`) are copied as they are, so check
-them on the new computer. A preset can make yt-dlp run other programs (with `--exec`, for example), so only import
-presets from people you trust. If a file has presets like that, the app names them before importing anything.
+them on the new computer. A preset can make yt-dlp run other programs or change files (with `--exec`, for example), so
+only import presets from people you trust. If a file has presets like that, the app names them before importing anything.
 
 ## When a download fails
 
@@ -183,18 +183,19 @@ and when downloading it.
 | Problem | What the app does |
 |---|---|
 | Network trouble (timeouts, dropped connections, 5xx server errors) | Tries again with the same downloader after 15 seconds, then after 60 |
-| The site changed and yt-dlp can't read it ("Unable to extract", nsig/signature errors, missing formats) | Tries your other downloaders of the same type in order (e.g. stable, then nightly, then master, then your forks), installing them first if needed. Whichever one works is remembered for that video. You can turn this off in Settings > Downloaders. |
+| The site changed and yt-dlp can't read it ("Unable to extract", nsig/signature errors, missing formats), or the site refuses the download ("HTTP Error 403") | Tries your other downloaders of the same type in order (e.g. stable, then nightly, then master, then your forks), installing them first if needed. Whichever one works is remembered for that video. You can turn this off in Settings > Downloaders. |
 | Needs a login (bot check, age limit, members-only) | Stops and suggests picking cookies. It never adds cookies on its own. |
 | Can't read the browser's cookies | Stops and suggests closing the browser, using Firefox, or using a cookies.txt |
-| Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently |
+| Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently. Downloads from the same site that haven't started are paused, since they'd be refused too, and a playlist stops there. Ones already downloading, and other sites', carry on. Click **Start all** when you want to try again |
 | Video is gone (private, removed, blocked in your country, unsupported link) | Stops, since nothing else would help. In a playlist, the other videos are still downloaded, and it shows as done with a note saying how many couldn't be |
 
 ## Download gently
 
-Turn this on in **Settings > Downloads**. Every download waits 1 second before each request and 5 to 15 seconds
-between videos, and waits longer after each failed retry (up to a minute). It's slower, but sites are much less likely
-to throttle you or start asking you to sign in. It's worth using when archiving a whole channel, ideally with only one
-download running at a time. If a preset has its own `--sleep-*` or `--retry-sleep` options, those win.
+Turn this on in **Settings > Downloads**. Every download waits 1 second before each request, 5 to 15 seconds between
+videos and 3 seconds before each subtitle file, and waits longer after each failed retry (up to a minute). Looking up a
+link waits 1 second before each request too. It's slower, but sites are much less likely to throttle you or start asking
+you to sign in. It's worth using when archiving a whole channel, ideally with only one download running at a time. If a
+preset has its own `--sleep-*` or `--retry-sleep` options, those win for downloads.
 
 ## Cookies
 
@@ -221,7 +222,8 @@ then start it again.
 **Settings > Proxy** sends every lookup and download through a proxy server, for example the SOCKS5 proxy that comes
 with some VPN plans (`socks5://user:password@host:1080`), or one your network requires (`http://host:8080`). Leave it
 empty to connect directly. A preset can still use its own `--proxy`, which wins over the setting, so you can route only
-some sites through a proxy. A user name and password in the address are saved in the settings file as plain text.
+some sites through a proxy. A user name and password in the address are saved in the settings file as plain text, but
+hidden in the download log.
 
 ## Downloaders
 
@@ -245,7 +247,9 @@ installs it anyway, and clicking **Roll back** again undoes the rollback.
 
 The **Setup check** at the top of the Settings tab runs `yt-dlp -v` to see what's actually available, and checks
 your folders. If something is missing you'll see a banner, and **Fix now** installs it. Everything the app installs
-goes into its own data folder and is checked against the publisher's SHA-256 checksums.
+goes into its own data folder and is checked against the publisher's SHA-256 checksums. It's kept up to date too: deno is
+checked once a day along with the downloaders, and FFmpeg is downloaded again every two months. To turn that off, clear
+the box in **Settings > Downloaders**.
 
 | What | Why it's needed | Windows | macOS | Linux |
 |---|---|---|---|---|
@@ -255,7 +259,7 @@ goes into its own data folder and is checked against the publisher's SHA-256 che
 | Archive folder | `--download-archive` needs the folder to exist. The app creates its own default folder; for a folder you chose, you pick **Create folder** or **Choose folder…** | One click | One click | One click |
 
 If you've already installed any of these yourself (on your PATH, through Homebrew, or in `~/.local/bin`), the app
-uses those.
+uses those, unless it has installed its own copy. It offers to if your deno is too old for yt-dlp.
 
 ## Supported systems
 

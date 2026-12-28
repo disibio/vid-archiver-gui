@@ -21,6 +21,7 @@ public partial class DownloadItemViewModel : ObservableObject
     private int _alreadyDoneCount;
     private int _destinationCount;
     private string? _lastError;
+    private string? _rateLimitError; // set once the site refuses a video for making too many requests
 
     // ERROR lines in this run: for videos that are gone (private, removed...), and for anything else.
     private int _goneCount;
@@ -148,6 +149,9 @@ public partial class DownloadItemViewModel : ObservableObject
     /// <see cref="DownloadsViewModel.SelectedItems"/>).
     /// </summary>
     [ObservableProperty] private bool _inMultiSelection;
+
+    /// <summary>It failed because the site is limiting requests, so others from there would too.</summary>
+    internal bool RateLimited { get; private set; }
 
     /// <summary>The file the last download produced (for a playlist, its last one), if known.</summary>
     internal string? LastFile { get; private set; }
@@ -344,7 +348,7 @@ public partial class DownloadItemViewModel : ObservableObject
                 try
                 {
                     var cookieArgs = Cookies.Args(settings, CookieId, downloader.Flavor);
-                    Info = await MetadataService.FetchAsync(Url, presetArgs, downloader, cookieArgs, settings.Proxy, attemptCt);
+                    Info = await MetadataService.FetchAsync(Url, presetArgs, downloader, cookieArgs, settings.Proxy, settings.GentleDownloads, attemptCt);
                     return null;
                 }
                 catch (DownloaderException e)
@@ -356,6 +360,7 @@ public partial class DownloadItemViewModel : ObservableObject
             message => Dispatcher.UIThread.Post(() => { ProgressText = message; AppendLog(message); }),
             ct);
 
+        RateLimited = result.Kind == FailureKind.RateLimited;
         if (!result.Succeeded)
         {
             State = DownloadState.Failed;
@@ -381,6 +386,8 @@ public partial class DownloadItemViewModel : ObservableObject
         _alreadyDoneCount = 0;
         _destinationCount = 0;
         _lastError = null;
+        _rateLimitError = null;
+        RateLimited = false;
         _itemPrefix = "";
         _playlistIndex = 0;
         _playlistCount = 0;
@@ -453,7 +460,18 @@ public partial class DownloadItemViewModel : ObservableObject
             {
                 State = DownloadState.Failed;
                 Error = result.Error + AdviceFor(result.Kind);
+                RateLimited = result.Kind == FailureKind.RateLimited;
             }
+        }
+        catch (OperationCanceledException) when (_rateLimitError is not null && !PauseRequested)
+        {
+            // Stopped by OnOutput, not by the user. Let the output still queued on the UI thread land first.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            State = DownloadState.Failed;
+            RateLimited = true;
+            Error = _rateLimitError + AdviceFor(FailureKind.RateLimited) + (_playlistIndex < _playlistCount
+                ? Environment.NewLine + "The rest of the playlist wasn't tried. Press Start to carry on with it."
+                : "");
         }
         catch (OperationCanceledException)
         {
@@ -522,7 +540,13 @@ public partial class DownloadItemViewModel : ObservableObject
                 break;
             case OutputEvent.Error err:
                 _lastError = err.Message;
-                if (Resilience.Classify(err.Message) == FailureKind.Unavailable)
+                var kind = Resilience.Classify(err.Message);
+                if (kind == FailureKind.RateLimited)
+                {
+                    _rateLimitError ??= err.Message;
+                }
+
+                if (kind == FailureKind.Unavailable)
                 {
                     Interlocked.Increment(ref _goneCount);
                 }
@@ -534,6 +558,12 @@ public partial class DownloadItemViewModel : ObservableObject
                 break;
         }
         Dispatcher.UIThread.Post(() => Apply(e));
+
+        // yt-dlp would go on to the playlist's next video, and the site would refuse every one of them.
+        if (e is OutputEvent.Error && _rateLimitError is not null)
+        {
+            _cts?.Cancel();
+        }
     }
 
     private void Apply(OutputEvent e)

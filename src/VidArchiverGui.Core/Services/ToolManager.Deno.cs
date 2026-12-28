@@ -18,16 +18,17 @@ public static partial class ToolManager
 
     public static bool IsDenoInstalledByApp => File.Exists(ManagedDenoPath);
 
-    public static string? ResolveDeno() => ProcessHelper.FindOnPath("deno") ?? (IsDenoInstalledByApp ? ManagedDenoPath : null);
+    /// <summary>The app's own copy first: it's kept up to date, while one on PATH may be too old for yt-dlp.</summary>
+    public static string? ResolveDeno() => IsDenoInstalledByApp ? ManagedDenoPath : ProcessHelper.FindOnPath("deno");
 
     public static bool HasOtherJsRuntime => ProcessHelper.FindOnPath("node") is not null || ProcessHelper.FindOnPath("bun") is not null;
 
     /// <summary>
-    /// yt-dlp finds deno on PATH by itself. Only the app-installed copy (used when deno isn't on PATH) needs pointing
-    /// out; doing it only then keeps older forks without --js-runtimes working.
+    /// yt-dlp finds deno on PATH by itself. Only the app-installed copy needs pointing out; doing it only then keeps
+    /// older forks without --js-runtimes working.
     /// </summary>
     private static IReadOnlyList<string> JsRuntimeArgs(DownloaderFlavor flavor) =>
-        flavor == DownloaderFlavor.YtDlp && ProcessHelper.FindOnPath("deno") is null && IsDenoInstalledByApp
+        flavor == DownloaderFlavor.YtDlp && IsDenoInstalledByApp
             ? ["--js-runtimes", "deno:" + ManagedDenoPath]
             : [];
 

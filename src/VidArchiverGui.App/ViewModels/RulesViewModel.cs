@@ -306,7 +306,7 @@ public partial class RulesViewModel : ObservableObject
             var preset = Settings.DefaultPreset;
             var downloader = ToolManager.Resolve(Settings.DownloaderFor(preset));
             var info = await MetadataService.FetchAsync(TestUrl.Trim(), ArgumentParser.Split(preset.Arguments), downloader,
-                Cookies.Args(Settings, Settings.LastCookieId, downloader.Flavor), Settings.Proxy);
+                Cookies.Args(Settings, Settings.LastCookieId, downloader.Flavor), Settings.Proxy, Settings.GentleDownloads);
             var route = Router.Resolve(info, Rules, Settings.FallbackDestination, Settings.AsciiNames);
             string F(string name) => info.Fields.TryGetValue(name, out var v) ? v : "—";
             TestResult =

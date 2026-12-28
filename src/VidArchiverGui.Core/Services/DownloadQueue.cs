@@ -86,6 +86,19 @@ public static partial class DownloadQueue
     }
 
     /// <summary>
+    /// Whether two links go to the same site, so that one being refused for making too many requests means the other would
+    /// be too. A link that isn't an address (a search or an id) is only the same as itself.
+    /// </summary>
+    public static bool SameSite(string url, string other) => url == other || (SiteOf(url) is { } site && site == SiteOf(other));
+
+    private static string? SiteOf(string url) => MediaInfo.NormalizeDomain(url.Contains("://") ? url : "https://" + url) switch
+    {
+        "youtu.be" or "youtube-nocookie.com" => "youtube.com",
+        { } domain when domain.Contains('.') => domain,
+        _ => null,
+    };
+
+    /// <summary>
     /// The progress bar (0 to 1) for a playlist: the items before this one plus how far this one is, out of
     /// <paramref name="count"/>. It never goes back from <paramref name="shown"/>, the value already on the bar, because
     /// each video's separate video and audio downloads both start again from 0.

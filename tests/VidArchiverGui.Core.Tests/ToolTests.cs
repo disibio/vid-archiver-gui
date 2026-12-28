@@ -76,6 +76,30 @@ public sealed class ToolTests : IDisposable
     }
 
     [Fact]
+    public void Ffmpeg_is_due_again_two_months_after_it_was_installed_however_old_the_build_is()
+    {
+        var build = Path.Combine(_dir, "unpacked", "ffmpeg-master-latest", "bin");
+        var bin = Path.Combine(_dir, "bin");
+        Directory.CreateDirectory(build);
+        Directory.CreateDirectory(bin);
+        foreach (var name in new[] { AppPaths.ExeName("ffmpeg"), AppPaths.ExeName("ffprobe") })
+        {
+            File.WriteAllText(Path.Combine(build, name), "new");
+            File.SetLastWriteTimeUtc(Path.Combine(build, name), DateTime.UtcNow.AddDays(-200));
+            File.WriteAllText(Path.Combine(bin, name), "old");
+        }
+
+        ToolManager.InstallUnpackedFfmpeg(Path.Combine(_dir, "unpacked"), bin);
+
+        var ffmpeg = Path.Combine(bin, AppPaths.ExeName("ffmpeg"));
+        Assert.Equal("new", File.ReadAllText(ffmpeg));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(bin, AppPaths.ExeName("ffprobe"))));
+        Assert.False(ToolManager.IsDueForRefresh(ffmpeg, DateTime.UtcNow));
+        Assert.False(ToolManager.IsDueForRefresh(ffmpeg, DateTime.UtcNow.AddDays(59)));
+        Assert.True(ToolManager.IsDueForRefresh(ffmpeg, DateTime.UtcNow.AddDays(61)));
+    }
+
+    [Fact]
     public async Task Cancelling_kills_the_process_immediately()
     {
         var (exe, args) = OperatingSystem.IsWindows()

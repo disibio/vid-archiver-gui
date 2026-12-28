@@ -233,7 +233,7 @@ public partial class SetupViewModel(AppHost host, BusyStatusViewModel busy, Func
         Message = "";
         var what = item.Item.Fix switch
         {
-            SetupFix.InstallFfmpeg => "Installing ffmpeg (≈100 MB download)",
+            SetupFix.InstallFfmpeg => $"Installing ffmpeg ({ToolManager.FfmpegDownloadSize} download)",
             SetupFix.MissingFolder => $"Creating {item.Item.Folder}",
             _ => $"Installing {item.Name}",
         };

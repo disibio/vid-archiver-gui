@@ -28,6 +28,18 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task The_log_shows_the_command_without_the_proxy_login() => Headless.Run(async () =>
+    {
+        _t.Settings.Proxy = "socks5://me:hunter2@127.0.0.1:1080";
+        var item = await AddAsync("https://fake.test/video/private-proxy");
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Contains("--proxy socks5://***@127.0.0.1:1080", item.LogText);
+        Assert.DoesNotContain("hunter2", item.LogText);
+    });
+
+    [Fact]
     public Task Adding_a_failed_link_again_tries_it_with_the_cookies_now_picked_over_a_rule() => Headless.Run(async () =>
     {
         var cookieFile = Path.GetTempFileName();
@@ -135,6 +147,50 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task A_rate_limit_pauses_only_that_sites_downloads_that_have_not_started() => Headless.Run(() => Slowly(async () =>
+    {
+        _t.Settings.MaxConcurrentDownloads = 2;
+        var running = await AddAsync("https://fake.test/video/running");
+        running.StartCommand.Execute(null);
+        await Headless.WaitUntil(() => running.Progress > 0, "it's downloading");
+
+        var limited = await AddAsync("https://fake.test/video/refused?limited");
+        var waiting = new[] { await AddAsync("https://fake.test/video/a"), await AddAsync("https://fake.test/video/b") };
+        var elsewhere = await AddAsync("https://other.fake.test/video/c");
+        _vm.StartAllCommand.Execute(null);
+        await WaitUntilStopped(limited);
+
+        Assert.Equal(DownloadState.Failed, limited.State);
+        Assert.EndsWith("2 downloads from this site that hadn't started are paused too. Press Start all to carry on.", limited.Error);
+        Assert.Equal(DownloadState.Downloading, running.State);
+        await WaitUntilStopped(running);
+        await WaitUntilStopped(elsewhere);
+        Assert.Equal(DownloadState.Completed, running.State);
+        Assert.Equal(DownloadState.Completed, elsewhere.State);
+        Assert.All(waiting, w => Assert.Equal(DownloadState.Paused, w.State));
+        Assert.All(waiting, w => Assert.Equal(0, Runs(w)));
+
+        await limited.RemoveCommand.ExecuteAsync(null); // the site lets downloads through again
+        _vm.StartAllCommand.Execute(null);
+        await Headless.WaitUntil(() => waiting.All(w => w.State == DownloadState.Completed),
+            () => "the rest download: " + string.Join("; ", waiting.Select(w => $"{w.State} {w.Error}")));
+    }));
+
+    [Fact]
+    public Task A_playlist_stops_at_the_first_video_refused_by_a_rate_limit() => Headless.Run(() => Slowly(async () =>
+    {
+        var item = await AddAsync("https://fake.test/playlist/9?limited=2");
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Equal(DownloadState.Failed, item.State);
+        Assert.StartsWith("[fake] v2: Video unavailable.", item.Error);
+        Assert.EndsWith("The rest of the playlist wasn't tried. Press Start to carry on with it.", item.Error);
+        Assert.DoesNotContain("item 9 of 9", item.LogText);
+        Assert.True(File.Exists(Path.Combine(_folder, "Fake video 1.mkv")));
+    }));
+
+    [Fact]
     public Task Open_folder_selects_the_downloaded_file_while_it_exists() => Headless.Run(async () =>
     {
         var item = await AddAsync("https://fake.test/playlist/2");
@@ -193,6 +249,32 @@ public sealed class DownloadsViewModelTests : DownloadListTests
         Assert.Equal(0, Runs(item));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_download_stopped_just_as_its_info_arrives_can_be_started_again(bool pause) => Headless.Run(async () =>
+    {
+        var item = await AddAsync("https://fake.test/video/stopped");
+        void Stop(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(item.Info))
+            {
+                item.PropertyChanged -= Stop;
+                (pause ? item.PauseCommand : item.CancelCommand).Execute(null);
+            }
+        }
+
+        item.PropertyChanged += Stop;
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+        Assert.Equal(pause ? DownloadState.Paused : DownloadState.Cancelled, item.State);
+
+        item.StartCommand.Execute(null);
+        Assert.Null(item.Error); // not "Choose a destination folder first."
+        await WaitUntilStopped(item);
+        Assert.Equal(DownloadState.Completed, item.State);
+    });
+
     [Fact]
     public Task A_paused_queued_download_stays_paused_when_a_slot_frees_up() => Headless.Run(() => Slowly(async () =>
     {
@@ -228,6 +310,21 @@ public sealed class DownloadsViewModelTests : DownloadListTests
         await Headless.WaitUntil(() => first.State == DownloadState.Completed && second.State == DownloadState.Completed,
             () => $"both finish (first: {first.State} {first.Error}; second: {second.State} {second.Error})", 60);
     }, stepMs: 500)); // about 10 seconds per video, so the first is still downloading when paused on a slow CI machine
+
+    [Fact]
+    public Task Ten_downloads_at_once_all_show_their_progress_while_running() => Headless.Run(() => Slowly(async () =>
+    {
+        _t.Settings.MaxConcurrentDownloads = 10;
+        for (var i = 0; i < 10; i++)
+        {
+            await AddAsync($"https://fake.test/video/v{i}");
+        }
+
+        _vm.StartAllCommand.Execute(null);
+        // With too few threads (see Directory.Build.props), some show nothing until others are done.
+        await Headless.WaitUntil(() => _vm.Items.All(i => i.Progress > 0), "all show progress");
+        Assert.All(_vm.Items, i => Assert.Equal(DownloadState.Downloading, i.State));
+    }, stepMs: 300));
 
     [Fact]
     public Task A_paused_download_is_still_paused_after_a_restart() => Headless.Run(async () =>

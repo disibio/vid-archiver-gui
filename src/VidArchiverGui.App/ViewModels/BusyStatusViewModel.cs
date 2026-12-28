@@ -73,7 +73,8 @@ public partial class BusyStatusViewModel : ObservableObject
     /// <summary>
     /// Runs <paramref name="job"/> as <see cref="RunAsync"/> does, and returns how it went in a few words: the job's own
     /// message, "&lt;what&gt;: cancelled." or "&lt;what&gt; failed: &lt;error&gt;". That goes to <paramref name="setStatus"/> too
-    /// (the last line of a long message, and not a failure if <paramref name="quietOnError"/>), as does the live text.
+    /// (the last line of a long message, and only "Ready" for a failure if <paramref name="quietOnError"/>), as does the
+    /// live text.
     /// Returns null, without running it, while another job is running.
     /// </summary>
     public async Task<JobResult?> RunAndReportAsync(string what, Func<IProgress<TransferProgress>, CancellationToken, Task<string>> job,
@@ -91,11 +92,8 @@ public partial class BusyStatusViewModel : ObservableObject
             JobOutcome.Cancelled => $"{what}: cancelled.",
             _ => $"{what} failed: {result.Message}",
         };
-        if (result.Outcome != JobOutcome.Failed || !quietOnError)
-        {
-            setStatus(report.Split('\n').Last());
-        }
-
+        // Something must replace the live text, or the job would look like it's still running.
+        setStatus(result.Outcome == JobOutcome.Failed && quietOnError ? "Ready" : report.Split('\n').Last());
         return result with { Message = report };
     }
 

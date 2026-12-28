@@ -106,6 +106,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         await Updates.CheckIfDueAsync();
+        await SettingsTab.RefreshOldFfmpegAsync();
     }
 
     public void Shutdown()

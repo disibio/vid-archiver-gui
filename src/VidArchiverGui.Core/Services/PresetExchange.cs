@@ -15,12 +15,17 @@ public static class PresetExchange
     private const string Format = "vid-archiver-gui/presets";
     private const int Version = 1;
 
-    // Options that make the downloader run another program, or load code or options from elsewhere that can.
+    // Options that make the downloader run another program, load code or options from elsewhere that can (another
+    // repository's yt-dlp, with --update-to), hide such an option (--alias), or write any text to any file.
     private static readonly string[] ProgramOptions =
     [
         "--exec", "--exec-before-download", "--netrc-cmd", "--downloader", "--external-downloader", "--ffmpeg-location",
-        "--plugin-dirs", "--config-locations", "--config-location",
+        "--plugin-dirs", "--config-locations", "--config-location", "--js-runtimes", "--use-postprocessor", "--alias",
+        "--update-to", "--print-to-file",
     ];
+
+    // Harmless options that are also the start of one of those.
+    private static readonly string[] HarmlessOptions = ["--netrc", "--print", "--update"];
 
     // Read from a file that may have been edited by hand, so any of these can be null despite their types.
     private sealed class PresetFile : ExchangeFile
@@ -90,14 +95,14 @@ public static class PresetExchange
     }
 
     /// <summary>
-    /// The options in <paramref name="arguments"/> that make the downloader run another program (see
+    /// The options in <paramref name="arguments"/> that can make the downloader run another program or change files (see
     /// <see cref="ProgramOptions"/>), as written, so an imported preset that would can be pointed out first. yt-dlp
     /// takes any unambiguous start of a long option (--netrc-c for --netrc-cmd), so those count too.
     /// </summary>
     public static IReadOnlyList<string> ProgramOptionsIn(string arguments) =>
         ArgumentParser.Split(arguments)
             .Select(a => a.Split('=', 2)[0])
-            .Where(name => name.Length > 2 && name.StartsWith("--", StringComparison.Ordinal) && name != "--netrc"
+            .Where(name => name.Length > 2 && name.StartsWith("--", StringComparison.Ordinal) && !HarmlessOptions.Contains(name)
                            && ProgramOptions.Any(o => o.StartsWith(name, StringComparison.Ordinal)))
             .Distinct()
             .ToList();

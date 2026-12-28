@@ -8,6 +8,10 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Version>1.4.0</Version>
     <Product>Vid Archiver GUI</Product>
+    <!-- Every running yt-dlp keeps two threads waiting for its output. .NET starts with one per CPU core and adds more
+         slowly, so with a few cores a download's progress could show up seconds late. This allows for 10 downloads plus
+         lookups; threads are still only created when needed. -->
+    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
   </PropertyGroup>
   <!-- Keep the build machine's folder paths out of released binaries (debug-file pointers, source paths). -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -19,6 +19,18 @@ public class DownloadQueueTests
         Assert.Equal(expected, DownloadQueue.PlaylistProgress(index, count, fraction, shown), 6);
     }
 
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=a", "https://youtu.be/b", true)]
+    [InlineData("https://music.youtube.com/watch?v=a", "youtube.com/@channel", true)] // a link can be added without https://
+    [InlineData("https://youtube.com/watch?v=a", "https://archive.org/details/a", false)]
+    [InlineData("examplesearch5:some words", "https://youtube.com/watch?v=a", false)]
+    [InlineData("abcdefghijk", "lmnopqrstuv", false)] // ids don't say which site they're from
+    public void Knows_links_to_the_same_site(string url, string other, bool expected)
+    {
+        Assert.Equal(expected, DownloadQueue.SameSite(url, other));
+        Assert.Equal(expected, DownloadQueue.SameSite(other, url));
+    }
+
     [Fact]
     public void Extracts_links_and_ignores_other_words()
     {

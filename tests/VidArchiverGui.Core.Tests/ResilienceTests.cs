@@ -19,6 +19,7 @@ public class ResilienceTests
     [InlineData("[archive.org] abc: Unable to extract initial player response; please report this issue on https://github.com/yt-dlp/yt-dlp/issues", FailureKind.SiteChanged)]
     [InlineData("[archive.org] abc: Requested format is not available. Use --list-formats for a list of available formats", FailureKind.SiteChanged)]
     [InlineData("[wikimedia.org] 123: something new and unexpected", FailureKind.SiteChanged)]
+    [InlineData("unable to download video data: HTTP Error 403: Forbidden", FailureKind.SiteChanged)]
     [InlineData("Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/7271  for more info", FailureKind.CookiesUnreadable)]
     [InlineData("Failed to decrypt with DPAPI. See  https://github.com/yt-dlp/yt-dlp/issues/10927  for more info", FailureKind.CookiesUnreadable)]
     [InlineData("Postprocessing: Conversion failed!", FailureKind.Unknown)]

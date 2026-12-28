@@ -139,10 +139,25 @@ public class ArgumentsTests
         Assert.Equal("--sleep-requests", args[0]);
         Assert.True(args.LastIndexOf("--sleep-interval") > args.IndexOf("--max-sleep-interval"));
         Assert.Equal("30", args[args.LastIndexOf("--sleep-interval") + 1]);
+        Assert.Equal("3", args[args.IndexOf("--sleep-subtitles") + 1]);
 
         var ytdl = DownloadRunner.BuildArguments(new DownloadRequest("u", [], Dest, DownloaderFlavor.YoutubeDl) { Gentle = true }, null);
         Assert.DoesNotContain("--sleep-requests", ytdl);
+        Assert.DoesNotContain("--sleep-subtitles", ytdl);
         Assert.Contains("--sleep-interval", ytdl);
+    }
+
+    [Fact]
+    public void Lookups_pause_between_requests_only_when_gentle_and_only_with_yt_dlp()
+    {
+        static List<string> Lookup(DownloaderFlavor flavor, bool gentle) =>
+            MetadataService.BuildArguments("u", ["--mtime"], new ResolvedDownloader(new Downloader { Flavor = flavor }, "x"), null, null, gentle);
+
+        var args = Lookup(DownloaderFlavor.YtDlp, gentle: true);
+        Assert.Equal("1", args[args.IndexOf("--sleep-requests") + 1]);
+        Assert.Equal(["--", "u"], args[^2..]);
+        Assert.DoesNotContain("--sleep-requests", Lookup(DownloaderFlavor.YtDlp, gentle: false));
+        Assert.DoesNotContain("--sleep-requests", Lookup(DownloaderFlavor.YoutubeDl, gentle: true));
     }
 
     [Fact]

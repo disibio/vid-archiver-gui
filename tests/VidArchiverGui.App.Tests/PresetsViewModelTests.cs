@@ -132,7 +132,7 @@ public sealed class PresetsViewModelTests : IDisposable
 
         await _vm.ImportCommand.ExecuteAsync(null);
 
-        Assert.Contains("run other programs on your computer: \"Sneaky\" (--exec).", _t.Dialogs.Questions[^1]);
+        Assert.Contains("run other programs or change files on your computer: \"Sneaky\" (--exec).", _t.Dialogs.Questions[^1]);
         Assert.DoesNotContain("Plain", _t.Dialogs.Questions[^1]);
         Assert.Equal(presets, _t.Settings.Presets);
     }

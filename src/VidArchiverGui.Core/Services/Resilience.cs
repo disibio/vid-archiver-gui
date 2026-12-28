@@ -15,7 +15,10 @@ public enum FailureKind
     CookiesUnreadable,
     /// <summary>Private, removed, geo-blocked, not yet live, unsupported URL: no downloader will help.</summary>
     Unavailable,
-    /// <summary>Extraction broke, usually because the site changed; another downloader (e.g. nightly) may already handle it.</summary>
+    /// <summary>
+    /// Extraction broke or the site refused the download (HTTP 403), usually because it changed; another downloader (e.g.
+    /// nightly) may already handle it.
+    /// </summary>
     SiteChanged,
 }
 
@@ -49,7 +52,7 @@ public static class Resilience
             "ssl:", "temporary failure", "connectionerror"]),
         (FailureKind.SiteChanged, ["unable to extract", "nsig", "signature", "please report this issue", "requested format is not available",
             "no video formats found", "only images are available", "failed to parse", "jsondecodeerror", "keyerror", "attributeerror",
-            "typeerror", "indexerror", "po token", "challenge"]),
+            "typeerror", "indexerror", "po token", "challenge", "http error 403"]),
     ];
 
     public static FailureKind Classify(string? message)
@@ -85,7 +88,7 @@ public static class Resilience
         FailureKind.RateLimited =>
             "The site is limiting requests from you. Wait a while (it can take an hour), turn on Download gently, and use 1 simultaneous download.",
         FailureKind.SiteChanged =>
-            "The site may have changed. Try again after the downloaders update, or add a newer downloader on the Settings tab.",
+            "The site may have changed, or be refusing downloads for now. Try again later, after the downloaders update, or add a newer downloader on the Settings tab.",
         _ => null,
     };
 
