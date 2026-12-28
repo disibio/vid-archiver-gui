@@ -28,6 +28,18 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     });
 
     [Fact]
+    public Task The_log_shows_the_command_without_the_proxy_login() => Headless.Run(async () =>
+    {
+        _t.Settings.Proxy = "socks5://me:hunter2@127.0.0.1:1080";
+        var item = await AddAsync("https://fake.test/video/private-proxy");
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+
+        Assert.Contains("--proxy socks5://***@127.0.0.1:1080", item.LogText);
+        Assert.DoesNotContain("hunter2", item.LogText);
+    });
+
+    [Fact]
     public Task Adding_a_failed_link_again_tries_it_with_the_cookies_now_picked_over_a_rule() => Headless.Run(async () =>
     {
         var cookieFile = Path.GetTempFileName();

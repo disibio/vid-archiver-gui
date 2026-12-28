@@ -40,7 +40,7 @@ public static partial class YtDlpOutputParser
 
         if (line.StartsWith("ERROR:", StringComparison.Ordinal))
         {
-            return new OutputEvent.Error(line[6..].Trim());
+            return new OutputEvent.Error(Logins.Hide(line[6..].Trim()));
         }
 
         // Standard progress line (youtube-dl, or forks without --progress-template).
@@ -76,12 +76,12 @@ public static partial class YtDlpOutputParser
             return new OutputEvent.PostProcessing(pp.Groups[1].Value);
         }
 
-        return new OutputEvent.Text(line);
+        return new OutputEvent.Text(Logins.Hide(line)); // with -v, yt-dlp shows the proxy as it was given
     }
 
     public static string? LastError(string output) =>
         output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.StartsWith("ERROR:", StringComparison.Ordinal)) is { } e
-            ? e[6..].Trim()
+            ? Logins.Hide(e[6..].Trim())
             : null;
 
     private static double? Num(string s) =>

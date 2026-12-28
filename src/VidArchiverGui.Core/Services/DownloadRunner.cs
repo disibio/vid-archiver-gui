@@ -163,7 +163,7 @@ public static class DownloadRunner
         Action<OutputEvent> onEvent, CancellationToken ct)
     {
         var args = BuildArguments(request, ffmpegLocation, downloader.ExtraArgs);
-        onEvent(new OutputEvent.Text($"> {Path.GetFileName(downloader.Path)} " + string.Join(' ', args.Select(Quote))));
+        onEvent(new OutputEvent.Text($"> {Path.GetFileName(downloader.Path)} " + string.Join(' ', Logins.Hide(args).Select(Quote))));
 
         using var process = new Process { StartInfo = ProcessHelper.CreateStartInfo(downloader.Path, args) };
         process.OutputDataReceived += (_, e) => { if (e.Data is { Length: > 0 } l) { onEvent(YtDlpOutputParser.Parse(l)); } };

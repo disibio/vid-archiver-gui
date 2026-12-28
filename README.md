@@ -144,7 +144,7 @@ you can split options over several lines, and lines starting with `#` are commen
 ### What the app adds
 
 The app adds a few options of its own to every download. The full command, including these, is shown at the top of
-each download's log.
+each download's log, with user names and passwords hidden.
 
 | Option | When | Why | Can a preset change it? |
 |---|---|---|---|
@@ -221,7 +221,8 @@ then start it again.
 **Settings > Proxy** sends every lookup and download through a proxy server, for example the SOCKS5 proxy that comes
 with some VPN plans (`socks5://user:password@host:1080`), or one your network requires (`http://host:8080`). Leave it
 empty to connect directly. A preset can still use its own `--proxy`, which wins over the setting, so you can route only
-some sites through a proxy. A user name and password in the address are saved in the settings file as plain text.
+some sites through a proxy. A user name and password in the address are saved in the settings file as plain text, but
+hidden in the download log.
 
 ## Downloaders
 
