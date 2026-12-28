@@ -183,7 +183,7 @@ and when downloading it.
 | Problem | What the app does |
 |---|---|
 | Network trouble (timeouts, dropped connections, 5xx server errors) | Tries again with the same downloader after 15 seconds, then after 60 |
-| The site changed and yt-dlp can't read it ("Unable to extract", nsig/signature errors, missing formats) | Tries your other downloaders of the same type in order (e.g. stable, then nightly, then master, then your forks), installing them first if needed. Whichever one works is remembered for that video. You can turn this off in Settings > Downloaders. |
+| The site changed and yt-dlp can't read it ("Unable to extract", nsig/signature errors, missing formats), or the site refuses the download ("HTTP Error 403") | Tries your other downloaders of the same type in order (e.g. stable, then nightly, then master, then your forks), installing them first if needed. Whichever one works is remembered for that video. You can turn this off in Settings > Downloaders. |
 | Needs a login (bot check, age limit, members-only) | Stops and suggests picking cookies. It never adds cookies on its own. |
 | Can't read the browser's cookies | Stops and suggests closing the browser, using Firefox, or using a cookies.txt |
 | Rate-limited (429, "try again later") | Stops and suggests waiting and turning on Download gently |
