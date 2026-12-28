@@ -97,7 +97,10 @@
         <Button Content="Refresh" Command="{Binding RefreshCommand}" />
       </StackPanel>
       <TextBlock Text="{Binding SelectedDownloader.Source, FallbackValue=''}" Classes="hint" />
-      <CheckBox Content="Check app-installed downloaders for updates once a day" IsChecked="{Binding Settings.AutoUpdateYtDlp}" />
+      <CheckBox IsChecked="{Binding Settings.AutoUpdateYtDlp}">
+        <TextBlock TextWrapping="Wrap"
+                   Text="Keep what the app installed up to date: check the downloaders and deno once a day, and download ffmpeg again every two months." />
+      </CheckBox>
       <CheckBox IsChecked="{Binding Settings.AutoFallback}">
         <TextBlock TextWrapping="Wrap"
                    Text="When a site can't be read (usually because it changed), automatically try the other downloaders of the same kind, e.g. yt-dlp nightly, which often has the fix first. Ones that aren't installed yet are installed when needed." />

@@ -38,6 +38,7 @@ public sealed class BusyStatusViewModelTests
 
         Assert.Equal("Checking for updates failed: offline", failed?.Message);
         Assert.DoesNotContain(status, s => s.Contains("offline", StringComparison.Ordinal));
+        Assert.Equal("Ready", status[^1]); // not the live text, as if it were still running
     });
 
     [Fact]

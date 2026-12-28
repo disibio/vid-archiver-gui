@@ -246,7 +246,9 @@ installs it anyway, and clicking **Roll back** again undoes the rollback.
 
 The **Setup check** at the top of the Settings tab runs `yt-dlp -v` to see what's actually available, and checks
 your folders. If something is missing you'll see a banner, and **Fix now** installs it. Everything the app installs
-goes into its own data folder and is checked against the publisher's SHA-256 checksums.
+goes into its own data folder and is checked against the publisher's SHA-256 checksums. It's kept up to date too: deno is
+checked once a day along with the downloaders, and FFmpeg is downloaded again every two months. To turn that off, clear
+the box in **Settings > Downloaders**.
 
 | What | Why it's needed | Windows | macOS | Linux |
 |---|---|---|---|---|

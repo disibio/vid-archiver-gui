@@ -134,6 +134,25 @@ public partial class SettingsViewModel : ObservableObject
         }, quietOnError: true);
     }
 
+    /// <summary>
+    /// Downloads the app's own ffmpeg again once it's old. Separate from <see cref="InitializeAsync"/> because the
+    /// download queue waits for that, and this is a large download it can do without.
+    /// </summary>
+    public async Task RefreshOldFfmpegAsync()
+    {
+        if (!Settings.AutoUpdateYtDlp || !ToolManager.IsFfmpegDueForRefresh(Settings.FfmpegPath))
+        {
+            return;
+        }
+
+        await RunBusy($"Updating ffmpeg ({ToolManager.FfmpegDownloadSize})", async (progress, ct) =>
+        {
+            await ToolManager.DownloadFfmpegAsync(progress, ct);
+            return "ffmpeg updated.";
+        }, quietOnError: true);
+        await RefreshToolsAsync();
+    }
+
     /// <summary>Refreshes the tool list and re-runs the setup check.</summary>
     [RelayCommand]
     private async Task RefreshAsync()
@@ -442,7 +461,7 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task DownloadFfmpeg()
     {
-        await RunBusy("Downloading ffmpeg (≈100 MB)", async (progress, ct) =>
+        await RunBusy($"Downloading ffmpeg ({ToolManager.FfmpegDownloadSize})", async (progress, ct) =>
         {
             await ToolManager.DownloadFfmpegAsync(progress, ct);
             return "ffmpeg installed to " + AppPaths.BinDir;
