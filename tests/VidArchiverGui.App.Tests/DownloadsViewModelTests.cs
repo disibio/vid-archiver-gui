@@ -172,7 +172,8 @@ public sealed class DownloadsViewModelTests : DownloadListTests
 
         await limited.RemoveCommand.ExecuteAsync(null); // the site lets downloads through again
         _vm.StartAllCommand.Execute(null);
-        await Headless.WaitUntil(() => waiting.All(w => w.State == DownloadState.Completed), "the rest download");
+        await Headless.WaitUntil(() => waiting.All(w => w.State == DownloadState.Completed),
+            () => "the rest download: " + string.Join("; ", waiting.Select(w => $"{w.State} {w.Error}")));
     }));
 
     [Fact]
@@ -246,6 +247,32 @@ public sealed class DownloadsViewModelTests : DownloadListTests
 
         Assert.Equal(DownloadState.Cancelled, item.State);
         Assert.Equal(0, Runs(item));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_download_stopped_just_as_its_info_arrives_can_be_started_again(bool pause) => Headless.Run(async () =>
+    {
+        var item = await AddAsync("https://fake.test/video/stopped");
+        void Stop(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(item.Info))
+            {
+                item.PropertyChanged -= Stop;
+                (pause ? item.PauseCommand : item.CancelCommand).Execute(null);
+            }
+        }
+
+        item.PropertyChanged += Stop;
+        item.StartCommand.Execute(null);
+        await WaitUntilStopped(item);
+        Assert.Equal(pause ? DownloadState.Paused : DownloadState.Cancelled, item.State);
+
+        item.StartCommand.Execute(null);
+        Assert.Null(item.Error); // not "Choose a destination folder first."
+        await WaitUntilStopped(item);
+        Assert.Equal(DownloadState.Completed, item.State);
     });
 
     [Fact]

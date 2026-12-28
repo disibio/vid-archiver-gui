@@ -310,11 +310,13 @@ public partial class DownloadsViewModel : ObservableObject
                 return;
             }
 
-            // Cancel pressed just as the info arrived: the lookup finished without noticing, so the item mustn't go on.
-            token.ThrowIfCancellationRequested();
-
+            // Before the check below: with its info read it won't be looked up again, so Start needs the folder set now.
             ApplyRoute(item, keepChoices: item.Restored);
             item.Restored = false;
+
+            // Stopped just as the info arrived: the lookup finished without noticing, so the item mustn't go on.
+            token.ThrowIfCancellationRequested();
+
             if (item.PauseRequested)
             {
                 StayPaused(item);
