@@ -209,7 +209,7 @@ public partial class PresetsViewModel : ObservableObject
             .Select(p => $"\"{p.Name}\" ({string.Join(", ", p.Options)})")
             .ToList();
         var warning = runPrograms.Count == 0 ? "" :
-            "Some of these presets can make the downloader run other programs on your computer: " + string.Join(", ", runPrograms) +
+            "Some of these presets can make the downloader run other programs or change files on your computer: " + string.Join(", ", runPrograms) +
             ". Only import them if you trust whoever made the file." + Environment.NewLine + Environment.NewLine;
         if (await _host.Dialogs.AskAsync("Import presets", warning +
                 $"The file has {count} preset(s). Replace your {Presets.Count} current preset(s) and the default, or add the new presets below yours?",

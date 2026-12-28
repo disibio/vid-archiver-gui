@@ -140,6 +140,11 @@ public class PresetExchangeTests
     [InlineData("--netrc --netrc-c \"pass show site\"", "--netrc-c")] // yt-dlp takes an unambiguous start of an option
     [InlineData("--config-locations x.conf --config-locations y.conf", "--config-locations")]
     [InlineData("# --exec is only mentioned\n--write-subs", "")]
+    [InlineData("--alias tidy \"--exec calc\" --tidy", "--alias")] // the --exec is inside the alias
+    [InlineData("--use-postprocessor Exec:exec_cmd=calc", "--use-postprocessor")]
+    [InlineData("--update-to someone/fork@latest --js-runtimes=deno:x.exe", "--update-to --js-runtimes")]
+    [InlineData("--print-to-file \"calc\" start.bat", "--print-to-file")]
+    [InlineData("--print title --update --netrc", "")] // each is also the start of an option above
     public void Finds_options_that_run_other_programs(string arguments, string expected) =>
         Assert.Equal(expected, string.Join(" ", PresetExchange.ProgramOptionsIn(arguments)));
 }
