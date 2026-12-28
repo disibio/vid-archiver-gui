@@ -242,6 +242,21 @@ public sealed class DownloadsViewModelTests : DownloadListTests
     }, stepMs: 500)); // about 10 seconds per video, so the first is still downloading when paused on a slow CI machine
 
     [Fact]
+    public Task Ten_downloads_at_once_all_show_their_progress_while_running() => Headless.Run(() => Slowly(async () =>
+    {
+        _t.Settings.MaxConcurrentDownloads = 10;
+        for (var i = 0; i < 10; i++)
+        {
+            await AddAsync($"https://fake.test/video/v{i}");
+        }
+
+        _vm.StartAllCommand.Execute(null);
+        // With too few threads (see Directory.Build.props), some show nothing until others are done.
+        await Headless.WaitUntil(() => _vm.Items.All(i => i.Progress > 0), "all show progress");
+        Assert.All(_vm.Items, i => Assert.Equal(DownloadState.Downloading, i.State));
+    }, stepMs: 300));
+
+    [Fact]
     public Task A_paused_download_is_still_paused_after_a_restart() => Headless.Run(async () =>
     {
         var item = await AddAsync("https://fake.test/video/later");
